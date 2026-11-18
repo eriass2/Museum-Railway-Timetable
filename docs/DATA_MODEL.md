@@ -88,8 +88,12 @@ class StopTime {
   +stop_sequence: int
   +arrival_time: string | null
   +departure_time: string | null
-  +pickup_allowed: boolean
-  +dropoff_allowed: boolean
+  +ank_pickup_mode: string ("none" | "scheduled" | "on_request")
+  +ank_dropoff_mode: string ("none" | "scheduled" | "on_request")
+  +avg_pickup_mode: string ("none" | "scheduled" | "on_request")
+  +avg_dropoff_mode: string ("none" | "scheduled" | "on_request")
+  +approximate_time: boolean
+  +in_service_timetable: boolean
 }
 
 class TrainType {
@@ -370,7 +374,7 @@ See also [LINNES_HAMMARBY.md](LINNES_HAMMARBY.md).
 
 **Description:** Stores the schedule of when services stop at stations, including arrival/departure times and sequence.
 
-**Table Structure:**
+**Table Structure** (schema version 4 — matches `MRT_install_stoptimes_table()` in `inc/infrastructure/wordpress/db-schema.php`):
 ```sql
 CREATE TABLE {prefix}_mrt_stoptimes (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -379,10 +383,13 @@ CREATE TABLE {prefix}_mrt_stoptimes (
     stop_sequence INT NOT NULL,
     arrival_time CHAR(5) NULL,
     departure_time CHAR(5) NULL,
-        pickup_allowed TINYINT(1) DEFAULT 1,
-        dropoff_allowed TINYINT(1) DEFAULT 1,
-        approximate_time TINYINT(1) DEFAULT 0,
-        PRIMARY KEY (id),
+    ank_pickup_mode VARCHAR(16) NOT NULL DEFAULT 'none',
+    ank_dropoff_mode VARCHAR(16) NOT NULL DEFAULT 'none',
+    avg_pickup_mode VARCHAR(16) NOT NULL DEFAULT 'scheduled',
+    avg_dropoff_mode VARCHAR(16) NOT NULL DEFAULT 'scheduled',
+    approximate_time TINYINT(1) DEFAULT 0,
+    in_service_timetable TINYINT(1) DEFAULT 1,
+    PRIMARY KEY (id),
     UNIQUE KEY service_seq (service_post_id, stop_sequence),
     KEY station (station_post_id)
 )
@@ -399,11 +406,14 @@ CREATE TABLE {prefix}_mrt_stoptimes (
 - `departure_time` (CHAR(5)) - Departure time as `HH:MM` from the service-day start (nullable)
   - Same hour range as arrival. `25:10` sorts after `23:59`
   - Example: "09:20", "25:10", or NULL
-- `pickup_allowed` (TINYINT) - Whether passengers can board (default: 1)
-- `dropoff_allowed` (TINYINT) - Whether passengers can alight (default: 1)
-- `approximate_time` (TINYINT) - Show **Ca** prefix in journey wizard (default: 0). See [STOP_TIME_CA.md](STOP_TIME_CA.md).
+- `ank_pickup_mode` (VARCHAR(16) NOT NULL, default `'none'`) - Boarding at arrival / ank stop: `none` | `scheduled` | `on_request`
+- `ank_dropoff_mode` (VARCHAR(16) NOT NULL, default `'none'`) - Alighting at arrival / ank stop: `none` | `scheduled` | `on_request`
+- `avg_pickup_mode` (VARCHAR(16) NOT NULL, default `'scheduled'`) - Boarding at departure / avg stop: `none` | `scheduled` | `on_request`
+- `avg_dropoff_mode` (VARCHAR(16) NOT NULL, default `'scheduled'`) - Alighting at departure / avg stop: `none` | `scheduled` | `on_request`
+- `approximate_time` (TINYINT(1), default 0) - Show **Ca** prefix when set. See [STOP_TIME_CA.md](STOP_TIME_CA.md).
+- `in_service_timetable` (TINYINT(1), default 1) - `1` = stop present in service timetable B; `0` = anslag-only / interpolated (implies Ca). See [STOP_TIME_SOURCES.md](STOP_TIME_SOURCES.md).
 
-**Planerat (schema v3):** Ta bort `pickup_allowed` / `dropoff_allowed`; inför `ank_pickup_mode`, `ank_dropoff_mode`, `avg_pickup_mode`, `avg_dropoff_mode` (`none` | `scheduled` | `on_request`) från [Tidtabellsboken-del-B.pdf](../testdata/reference-pdfs/Tidtabellsboken-del-B.pdf); anslag som overlay för Ca. Rent byte — se [STOP_TIME_SOURCES.md](STOP_TIME_SOURCES.md).
+Mode semantics and B/anslag overlay rules: [STOP_TIME_SOURCES.md](STOP_TIME_SOURCES.md). Values come from [Tidtabellsboken-del-B.pdf](../testdata/reference-pdfs/Tidtabellsboken-del-B.pdf) with anslag as overlay for Ca.
 
 **Relationships:**
 - **Many-to-One** with `Service` (via `service_post_id`)
@@ -726,8 +736,12 @@ wp_posts (mrt_service)
     ├─ stop_sequence
     ├─ arrival_time
     ├─ departure_time
-    ├─ pickup_allowed
-    └─ dropoff_allowed
+    ├─ ank_pickup_mode
+    ├─ ank_dropoff_mode
+    ├─ avg_pickup_mode
+    ├─ avg_dropoff_mode
+    ├─ approximate_time
+    └─ in_service_timetable
 
 wp_terms (mrt_train_type)
     ├─ term_id (PK)
