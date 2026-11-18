@@ -242,6 +242,8 @@ function MRT_csv_import_settings( array $files ): void {
 		'enabled',
 		'note',
 		'operator_name',
+		'agency_id',
+		'agency_timezone',
 		'ticket_url',
 		'hero_background_url',
 		'wizard_beta_enabled',
@@ -289,6 +291,14 @@ function MRT_csv_cast_setting_value( string $key, string $value ) {
 	}
 	if ( $key === 'max_transfers' || $key === 'afternoon_return_threshold_minutes' || str_contains( $key, '_minutes' ) ) {
 		return (int) $value;
+	}
+	if ( $key === 'agency_id' ) {
+		$id = sanitize_key( $value );
+		return $id !== '' ? $id : 'museum';
+	}
+	if ( $key === 'agency_timezone' ) {
+		$tz = sanitize_text_field( $value );
+		return $tz !== '' ? $tz : 'Europe/Stockholm';
 	}
 	return sanitize_text_field( $value );
 }

@@ -27,6 +27,7 @@ function MRT_csv_export_package( string $target_dir, array $options = array() ) 
 			array(
 				'stations'     => true,
 				'train_types'  => true,
+				'lines'        => ! empty( $tables['lines.csv'] ),
 				'routes'       => true,
 				'timetables'   => true,
 				'services'     => true,
@@ -101,6 +102,7 @@ function MRT_csv_collect_export_tables( bool $include_prices, bool $include_sett
 		'service_train_types.csv' => array(),
 		'stoptimes.csv'           => array(),
 	);
+	MRT_csv_export_lines( $tables );
 	MRT_csv_export_routes( $tables, $maps );
 	MRT_csv_export_timetables( $tables, $maps );
 	MRT_csv_export_services( $tables, $maps );

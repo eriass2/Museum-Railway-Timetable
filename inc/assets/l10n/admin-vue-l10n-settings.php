@@ -36,6 +36,16 @@ function MRT_admin_vue_l10n_settings(): array {
 			'Visas som standardrubrik i reseplaneraren (”Planera resa med …”) om shortcode saknar route_title.',
 			'museum-railway-timetable'
 		),
+		'settingsAgencyId'        => __( 'Trafikföretags-ID / Agency ID', 'museum-railway-timetable' ),
+		'settingsAgencyIdHint'    => __(
+			'Stabil identifierare för trafikaktören (t.ex. lennakatten). Används i export och externa format.',
+			'museum-railway-timetable'
+		),
+		'settingsAgencyTimezone'  => __( 'Tidszon', 'museum-railway-timetable' ),
+		'settingsAgencyTimezoneHint' => __(
+			'IANA-tidszon för tidtabellen, t.ex. Europe/Stockholm.',
+			'museum-railway-timetable'
+		),
 		'settingsTicketUrl'       => __( 'Biljett-URL', 'museum-railway-timetable' ),
 		'settingsTicketUrlHint'   => __(
 			'Valfri länk till operatörens biljettsida. Visar knappen ”Mer information om biljettköp” i sammanfattningen (infosida, inte onlinebokning). Shortcode-attribut ticket_url har företräde.',

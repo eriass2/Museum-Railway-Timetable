@@ -5,6 +5,8 @@ export type SettingsPayload = {
   enabled: boolean;
   note: string;
   operator_name: string;
+  agency_id: string;
+  agency_timezone: string;
   ticket_url: string;
   hero_background_url: string;
   wizard_beta_enabled: boolean;

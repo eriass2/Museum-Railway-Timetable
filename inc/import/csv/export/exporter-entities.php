@@ -12,6 +12,66 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once MRT_PATH . 'inc/domain/service/overview-column.php';
+require_once MRT_PATH . 'inc/domain/line/line-csv.php';
+
+/**
+ * Export line registry to lines.csv, line_stations.csv, and branch_junctions.csv.
+ *
+ * @param array<string, array<int, array<string, string>>> $tables
+ */
+function MRT_csv_export_lines( array &$tables ): void {
+	$registry = MRT_get_line_registry();
+	if ( $registry === array() ) {
+		return;
+	}
+	$tables['lines.csv']            = array();
+	$tables['line_stations.csv']    = array();
+	$tables['branch_junctions.csv'] = array();
+	foreach ( $registry as $line_code => $entry ) {
+		if ( ! is_array( $entry ) ) {
+			continue;
+		}
+		MRT_csv_export_line_entry( $tables, (string) $line_code, $entry );
+	}
+}
+
+/**
+ * @param array<string, array<int, array<string, string>>> $tables
+ * @param array<string, mixed>                             $entry
+ */
+function MRT_csv_export_line_entry( array &$tables, string $line_code, array $entry ): void {
+	if ( $line_code === '' ) {
+		return;
+	}
+	$tables['lines.csv'][] = array(
+		'line_code'                         => $line_code,
+		'title'                             => (string) ( $entry['title'] ?? '' ),
+		'kind'                              => (string) ( $entry['kind'] ?? '' ),
+		'overview_corridor_after_station'   => (string) ( $entry['overview_corridor_after_station_code'] ?? '' ),
+	);
+	$seq = 1;
+	foreach ( (array) ( $entry['station_codes'] ?? array() ) as $station_code ) {
+		$code = trim( (string) $station_code );
+		if ( $code === '' ) {
+			continue;
+		}
+		$tables['line_stations.csv'][] = array(
+			'line_code'    => $line_code,
+			'sequence'     => (string) $seq,
+			'station_code' => $code,
+		);
+		++$seq;
+	}
+	$junction = trim( (string) ( $entry['junction_station_code'] ?? '' ) );
+	if ( $junction === '' ) {
+		return;
+	}
+	$tables['branch_junctions.csv'][] = array(
+		'line_code'             => $line_code,
+		'junction_station_code' => $junction,
+		'requires_transfer'     => ! empty( $entry['requires_transfer'] ) ? '1' : '0',
+	);
+}
 
 /**
  * @return array<int, array<string, string>>
@@ -260,6 +320,8 @@ function MRT_csv_export_settings(): array {
 			'enabled',
 			'note',
 			'operator_name',
+			'agency_id',
+			'agency_timezone',
 			'ticket_url',
 			'hero_background_url',
 			'wizard_beta_enabled',

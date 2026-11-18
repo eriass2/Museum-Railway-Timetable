@@ -19,7 +19,13 @@ export function createTimetable(body: { title: string; type?: string }) {
 
 export function updateTimetable(
   id: number,
-  body: Partial<{ title: string; type: string; dates: string[] }>,
+  body: Partial<{
+    title: string;
+    type: string;
+    dates: string[];
+    calendar_rule: import('../types').TimetableCalendarRule;
+    apply_calendar_rule: boolean;
+  }>,
 ) {
   return adminFetch<import('../types').TimetableDetail>(`/timetables/${id}`, {
     method: 'PATCH',

@@ -56,10 +56,30 @@ function MRT_rest_update_timetable( int $timetable_id, array $body ) {
 			update_post_meta( $timetable_id, 'mrt_timetable_type', $type );
 		}
 	}
-	if ( isset( $body['dates'] ) && is_array( $body['dates'] ) ) {
+	$dates_sent = isset( $body['dates'] ) && is_array( $body['dates'] );
+	if ( $dates_sent ) {
 		MRT_rest_save_timetable_dates( $timetable_id, $body['dates'] );
 	}
+	MRT_rest_update_timetable_calendar_rule( $timetable_id, $body, $dates_sent );
 	return true;
+}
+
+/**
+ * Persist calendar_rule and optionally expand it into traffic dates.
+ *
+ * @param array<string, mixed> $body Request body.
+ */
+function MRT_rest_update_timetable_calendar_rule( int $timetable_id, array $body, bool $dates_sent ): void {
+	if ( ! isset( $body['calendar_rule'] ) || ! is_array( $body['calendar_rule'] ) ) {
+		return;
+	}
+	$rule = MRT_save_timetable_calendar_rule( $timetable_id, $body['calendar_rule'] );
+	$apply = ! empty( $body['apply_calendar_rule'] )
+		|| ( ! $dates_sent && MRT_timetable_calendar_rule_has_expandable_content( $rule ) );
+	if ( ! $apply ) {
+		return;
+	}
+	MRT_rest_save_timetable_dates( $timetable_id, MRT_expand_timetable_calendar_rule( $rule ) );
 }
 
 function MRT_rest_save_timetable_dates( int $timetable_id, array $dates ): void {

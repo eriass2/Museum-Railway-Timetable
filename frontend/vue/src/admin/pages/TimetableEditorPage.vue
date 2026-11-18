@@ -30,6 +30,9 @@ const {
   loading,
   error,
   dateInput,
+  calendarRule,
+  addedDatesInput,
+  removedDatesInput,
   newTrip,
   editTrip,
   tripsView,
@@ -59,6 +62,7 @@ const {
   startEditTrip,
   saveEditTrip,
   saveDates,
+  applyCalendarRule,
   saveMeta,
   removeTimetable,
   addDate,
@@ -114,12 +118,16 @@ function onTabClick(next: TimetableEditorTab): void {
       <TimetableEditorDatesTab
         v-if="detail && isMobile && cfg.canManage"
         v-model:date-input="dateInput"
+        v-model:calendar-rule="calendarRule"
+        v-model:added-dates-input="addedDatesInput"
+        v-model:removed-dates-input="removedDatesInput"
         :can-manage="cfg.canManage"
         :dates-dirty="datesDirty"
         :dates="detail.dates"
         @add="addDate"
         @remove="removeDate"
         @save="saveDates"
+        @apply-calendar="applyCalendarRule"
       />
 
       <MobileTimetablePanel
@@ -147,12 +155,16 @@ function onTabClick(next: TimetableEditorTab): void {
       <TimetableEditorDatesTab
         v-if="detail && !isMobile && tab === 'dates'"
         v-model:date-input="dateInput"
+        v-model:calendar-rule="calendarRule"
+        v-model:added-dates-input="addedDatesInput"
+        v-model:removed-dates-input="removedDatesInput"
         :can-manage="cfg.canManage"
         :dates-dirty="datesDirty"
         :dates="detail.dates"
         @add="addDate"
         @remove="removeDate"
         @save="saveDates"
+        @apply-calendar="applyCalendarRule"
       />
 
       <TimetableEditorGridTab

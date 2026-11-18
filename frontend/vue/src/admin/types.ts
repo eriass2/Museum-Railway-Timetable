@@ -174,11 +174,30 @@ export type TimetableServiceRow = {
   destination: string;
 };
 
+export type TimetableCalendarWeekdays = {
+  mon: boolean;
+  tue: boolean;
+  wed: boolean;
+  thu: boolean;
+  fri: boolean;
+  sat: boolean;
+  sun: boolean;
+};
+
+export type TimetableCalendarRule = {
+  start_date: string;
+  end_date: string;
+  weekdays: TimetableCalendarWeekdays;
+  added_dates: string[];
+  removed_dates: string[];
+};
+
 export type TimetableDetail = {
   id: number;
   title: string;
   type: string;
   dates: string[];
+  calendar_rule?: TimetableCalendarRule;
   services: TimetableServiceRow[];
   lines: TimetableLineOption[];
   routes: { id: number; title: string }[];
