@@ -19,6 +19,7 @@ function emptyGridCellDraft(): TimetableTimeCellEdit {
     pickupMode: 'scheduled',
     dropoffMode: 'scheduled',
     approximateTime: false,
+    inServiceTimetable: true,
   };
 }
 
@@ -38,6 +39,7 @@ export function useOverviewGridCellDialog(
     draft.pickupMode = base.pickupMode;
     draft.dropoffMode = base.dropoffMode;
     draft.approximateTime = base.approximateTime;
+    draft.inServiceTimetable = base.inServiceTimetable ?? true;
   }
 
   function openDialog(): void {
@@ -63,6 +65,7 @@ export function useOverviewGridCellDialog(
           pickupMode: draft.pickupMode,
           dropoffMode: draft.dropoffMode,
           approximateTime: draft.approximateTime,
+          inServiceTimetable: draft.inServiceTimetable ?? true,
         },
         props.rowKind,
       );

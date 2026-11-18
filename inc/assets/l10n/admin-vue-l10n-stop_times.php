@@ -46,6 +46,11 @@ function MRT_admin_vue_l10n_stop_times(): array {
 			'Ca — ungefärlig tid i reseplaneraren',
 			'museum-railway-timetable'
 		),
+		'stopTimesColInService' => __( 'I körplan (B)', 'museum-railway-timetable' ),
+		'stopTimesInServiceLabel' => __(
+			'Finns i tjänstetidtabell (B) — avmarkerad ger Ca automatiskt',
+			'museum-railway-timetable'
+		),
 		'stopTimesGridEditTitle' => __( '%1$s · tur %2$s', 'museum-railway-timetable' ),
 	);
 }

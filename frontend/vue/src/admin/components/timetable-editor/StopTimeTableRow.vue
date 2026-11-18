@@ -58,5 +58,13 @@ defineProps<{
     <td>
       <input v-model="row.approximate_time" type="checkbox" :disabled="!canEditTimes" />
     </td>
+    <td>
+      <input
+        v-model="row.in_service_timetable"
+        type="checkbox"
+        :disabled="!canEditModes"
+        @change="!row.in_service_timetable && (row.approximate_time = true)"
+      />
+    </td>
   </tr>
 </template>

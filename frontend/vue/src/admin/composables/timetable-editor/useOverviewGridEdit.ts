@@ -43,6 +43,7 @@ export function useOverviewGridEdit() {
         pickup_mode: edit.pickupMode,
         dropoff_mode: edit.dropoffMode,
         approximate_time: edit.approximateTime,
+        in_service_timetable: edit.inServiceTimetable ?? true,
       };
       rows.push(row);
     }
@@ -55,6 +56,7 @@ export function useOverviewGridEdit() {
     row.pickup_mode = edit.pickupMode;
     row.dropoff_mode = edit.dropoffMode;
     row.approximate_time = edit.approximateTime;
+    row.in_service_timetable = edit.inServiceTimetable ?? true;
     cache.value.set(serviceId, [...rows]);
     await persistService(serviceId);
   }
@@ -89,12 +91,14 @@ export function useOverviewGridEdit() {
       pickupMode: 'scheduled',
       dropoffMode: 'scheduled',
       approximateTime: false,
+      inServiceTimetable: true,
     };
     void serviceId;
     void stationId;
     return {
       ...base,
       approximateTime: base.approximateTime ?? false,
+      inServiceTimetable: base.inServiceTimetable ?? true,
       ...patch,
     };
   }

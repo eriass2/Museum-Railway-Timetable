@@ -36,6 +36,7 @@ export type TimetableTimeCellEdit = {
   pickupMode: StopTimeMode;
   dropoffMode: StopTimeMode;
   approximateTime: boolean;
+  inServiceTimetable?: boolean;
 };
 
 export type TimetableTimeCell = {

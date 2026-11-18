@@ -45,6 +45,7 @@ watch(serviceId, () => {
           <th scope="col"><StopTimePaHeading kind="pickup" /></th>
           <th scope="col"><StopTimePaHeading kind="dropoff" /></th>
           <th>{{ adminStr(cfg, 'stopTimesColApproximate') }}</th>
+          <th>{{ adminStr(cfg, 'stopTimesColInService', 'I körplan (B)') }}</th>
         </tr>
       </thead>
       <tbody>

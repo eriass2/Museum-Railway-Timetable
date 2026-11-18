@@ -95,6 +95,21 @@ const { draft, saving, openDialog, closeDialog, save } = useOverviewGridCellDial
         <input v-model="draft.approximateTime" type="checkbox" :disabled="!draft.stopsHere" />
         {{ adminStr(cfg, 'stopTimesApproximateLabel') }}
       </label>
+      <label class="mrt-ov-cell-dialog__field mrt-ov-cell-dialog__field--check">
+        <input
+          v-model="draft.inServiceTimetable"
+          type="checkbox"
+          :disabled="!draft.stopsHere"
+          @change="!draft.inServiceTimetable && (draft.approximateTime = true)"
+        />
+        {{
+          adminStr(
+            cfg,
+            'stopTimesInServiceLabel',
+            'Finns i tjänstetidtabell (B) — avmarkerad ger Ca automatiskt',
+          )
+        }}
+      </label>
       <div class="mrt-ov-cell-dialog__pa">
         <StopTimeModeSelect
           v-model="draft.pickupMode"

@@ -236,6 +236,10 @@ export type StopTimeRow = {
   departure_time: string;
   pickup_mode: StopTimeMode;
   dropoff_mode: StopTimeMode;
+  ank_pickup_mode?: StopTimeMode;
+  ank_dropoff_mode?: StopTimeMode;
+  avg_pickup_mode?: StopTimeMode;
+  avg_dropoff_mode?: StopTimeMode;
   approximate_time: boolean;
   in_service_timetable?: boolean;
 };
