@@ -7,7 +7,6 @@
         "stations",
         "train_types",
         "lines",
-        "routes",
         "timetables",
         "services",
         "stoptimes",

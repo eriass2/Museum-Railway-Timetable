@@ -13,6 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once MRT_PATH . 'inc/domain/service/overview-column.php';
 require_once MRT_PATH . 'inc/domain/line/line-csv.php';
+require_once MRT_PATH . 'inc/domain/timetable/timetable-calendar-rule.php';
 
 /**
  * Export line registry to lines.csv, line_stations.csv, and branch_junctions.csv.
@@ -158,6 +159,43 @@ function MRT_csv_id_to_station_code( int $station_id, array $maps ): string {
 }
 
 /**
+ * Build one timetables.csv row including optional calendar_rule columns.
+ *
+ * @return array<string, string>
+ */
+function MRT_csv_export_timetable_row( WP_Post $post, string $code ): array {
+	$rule = MRT_get_timetable_calendar_rule( (int) $post->ID );
+	$has  = MRT_timetable_calendar_rule_has_expandable_content( $rule );
+	$row  = array(
+		'timetable_code' => $code,
+		'title'          => $post->post_title,
+		'colour_type'    => (string) get_post_meta( $post->ID, 'mrt_timetable_type', true ),
+		'start_date'     => '',
+		'end_date'       => '',
+		'mon'            => '',
+		'tue'            => '',
+		'wed'            => '',
+		'thu'            => '',
+		'fri'            => '',
+		'sat'            => '',
+		'sun'            => '',
+		'added_dates'    => '',
+		'removed_dates'  => '',
+	);
+	if ( ! $has ) {
+		return $row;
+	}
+	$row['start_date']    = (string) $rule['start_date'];
+	$row['end_date']      = (string) $rule['end_date'];
+	$row['added_dates']   = implode( ';', $rule['added_dates'] );
+	$row['removed_dates'] = implode( ';', $rule['removed_dates'] );
+	foreach ( array( 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun' ) as $day ) {
+		$row[ $day ] = ! empty( $rule['weekdays'][ $day ] ) ? '1' : '0';
+	}
+	return $row;
+}
+
+/**
  * @param array<string, array<int, array<string, string>>> $tables
  * @param array<string, array<string, int>> $maps
  */
@@ -178,11 +216,7 @@ function MRT_csv_export_timetables( array &$tables, array &$maps ): void {
 			MRT_csv_save_post_code( $post->ID, $meta, $code );
 		}
 		$maps['timetable'][ $code ] = $post->ID;
-		$tables['timetables.csv'][] = array(
-			'timetable_code' => $code,
-			'title'          => $post->post_title,
-			'colour_type'    => (string) get_post_meta( $post->ID, 'mrt_timetable_type', true ),
-		);
+		$tables['timetables.csv'][] = MRT_csv_export_timetable_row( $post, $code );
 		$dates = (array) get_post_meta( $post->ID, 'mrt_timetable_dates', true );
 		foreach ( $dates as $date ) {
 			$tables['timetable_dates.csv'][] = array(
@@ -214,13 +248,15 @@ function MRT_csv_export_services( array &$tables, array &$maps ): void {
 			MRT_csv_save_post_code( $post->ID, $meta, $code );
 		}
 		$maps['service'][ $code ] = $post->ID;
-		$route_id = (int) get_post_meta( $post->ID, 'mrt_service_route_id', true );
-		$tt_id    = (int) get_post_meta( $post->ID, 'mrt_service_timetable_id', true );
-		$end_id   = (int) get_post_meta( $post->ID, 'mrt_service_end_station_id', true );
+		$route_id  = (int) get_post_meta( $post->ID, 'mrt_service_route_id', true );
+		$tt_id     = (int) get_post_meta( $post->ID, 'mrt_service_timetable_id', true );
+		$end_id    = (int) get_post_meta( $post->ID, 'mrt_service_end_station_id', true );
+		$line_code = trim( (string) get_post_meta( $post->ID, MRT_service_line_code_meta_key(), true ) );
 		$tables['services.csv'][] = array(
 			'service_code'     => $code,
 			'timetable_code'   => MRT_csv_id_to_timetable_code( $tt_id, $maps ),
-			'route_code'       => MRT_csv_id_to_route_code( $route_id, $maps ),
+			'route_code'       => $line_code !== '' ? '' : MRT_csv_id_to_route_code( $route_id, $maps ),
+			'line_code'        => $line_code,
 			'service_number'   => (string) get_post_meta( $post->ID, 'mrt_service_number', true ),
 			'end_station_code' => MRT_csv_id_to_station_code( $end_id, $maps ),
 			'title'            => $post->post_title,

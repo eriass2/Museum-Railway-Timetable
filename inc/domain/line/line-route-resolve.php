@@ -33,9 +33,10 @@ function MRT_line_station_codes( string $line_code, ?array $files = null ): arra
 /**
  * Which line terminus the service travels toward (D8 / Fas 4).
  *
- * @param list<string> $line_stations
+ * @param list<string>                              $line_stations
+ * @param array<string, array<int, array<string, string>>>|null $files
  */
-function MRT_csv_infer_toward_station_code( array $row, array $line_stations ): string {
+function MRT_csv_infer_toward_station_code( array $row, array $line_stations, ?array $files = null ): string {
 	$explicit = trim( (string) ( $row['toward_station_code'] ?? '' ) );
 	if ( $explicit !== '' ) {
 		return $explicit;
@@ -46,6 +47,12 @@ function MRT_csv_infer_toward_station_code( array $row, array $line_stations ): 
 	if ( $end !== '' && ( $end === $first || $end === $last ) ) {
 		return $end;
 	}
+	if ( $files !== null && ! empty( $files['stoptimes.csv'] ) ) {
+		$from_stops = MRT_csv_infer_toward_from_stoptimes( $row, $line_stations, $files );
+		if ( $from_stops !== '' ) {
+			return $from_stops;
+		}
+	}
 	$code = (string) ( $row['service_code'] ?? '' );
 	if ( str_ends_with( $code, '-out' ) && $first !== '' ) {
 		return $first;
@@ -54,6 +61,52 @@ function MRT_csv_infer_toward_station_code( array $row, array $line_stations ): 
 		return $last;
 	}
 	return $end;
+}
+
+/**
+ * Infer travel direction from first/last stoptimes sequence along the line.
+ *
+ * @param list<string>                                     $line_stations
+ * @param array<string, array<int, array<string, string>>> $files
+ */
+function MRT_csv_infer_toward_from_stoptimes( array $row, array $line_stations, array $files ): string {
+	$service_code = trim( (string) ( $row['service_code'] ?? '' ) );
+	if ( $service_code === '' ) {
+		return '';
+	}
+	$first_stop = null;
+	$last_stop  = null;
+	$min_seq    = null;
+	$max_seq    = null;
+	foreach ( (array) $files['stoptimes.csv'] as $stop ) {
+		if ( trim( (string) ( $stop['service_code'] ?? '' ) ) !== $service_code ) {
+			continue;
+		}
+		$station = trim( (string) ( $stop['station_code'] ?? '' ) );
+		if ( $station === '' ) {
+			continue;
+		}
+		$seq = (int) ( $stop['sequence'] ?? 0 );
+		if ( $min_seq === null || $seq < $min_seq ) {
+			$min_seq    = $seq;
+			$first_stop = $station;
+		}
+		if ( $max_seq === null || $seq > $max_seq ) {
+			$max_seq   = $seq;
+			$last_stop = $station;
+		}
+	}
+	if ( $first_stop === null || $last_stop === null ) {
+		return '';
+	}
+	$first_idx = array_search( $first_stop, $line_stations, true );
+	$last_idx  = array_search( $last_stop, $line_stations, true );
+	if ( $first_idx === false || $last_idx === false || $first_idx === $last_idx ) {
+		return '';
+	}
+	$first = $line_stations[0] ?? '';
+	$last  = $line_stations[ count( $line_stations ) - 1 ] ?? '';
+	return $last_idx > $first_idx ? $last : $first;
 }
 
 /**
@@ -128,7 +181,7 @@ function MRT_csv_resolve_service_route_code( array $row, ?array $files, array $r
 		return '';
 	}
 	$line_stations = MRT_line_station_codes( $line_code, $files );
-	$toward        = MRT_csv_infer_toward_station_code( $row, $line_stations );
+	$toward        = MRT_csv_infer_toward_station_code( $row, $line_stations, $files );
 	return MRT_line_route_code_for_toward( $line_code, $toward, $line_stations );
 }
 
