@@ -44,14 +44,41 @@ YELLOW_RAIL_TRAIN_TYPES: dict[str, str] = {
     "102": "ralsbuss",
 }
 
+THUNS_NOTE = "Thun's-expressen tar dig till och från klädvaruhuset Thun's i Faringe."
+
 # service_code → (highlight_label, highlight_color, highlight_note)
 RAIL_SERVICE_HIGHLIGHTS: dict[str, tuple[str, str, str]] = {
-    "green-93-out": (
-        "Thun's-expressen",
-        "#fff9c4",
-        "Thun's-expressen tar dig till och från klädvaruhuset Thun's i Faringe.",
-    ),
+    "green-93-out": ("Thun's-expressen", "#fff9c4", THUNS_NOTE),
     "green-96-in": ("Thun's-expressen", "#fff9c4", ""),
+    "yellow-101-out": ("Thun's-expressen", "#fff9c4", THUNS_NOTE),
+    "yellow-100-in": ("Thun's-expressen", "#fff9c4", ""),
+}
+
+SERVICES_CSV_HEADER = (
+    "service_code,timetable_code,route_code,line_code,service_number,"
+    "end_station_code,title,highlight_label,highlight_color,highlight_note,"
+    "overview_column,toward_station_code"
+)
+
+RED_RAIL_TRAIN_TYPES: dict[str, str] = {
+    "81": "angtag",
+    "91": "ralsbuss",
+    "83": "angtag",
+    "95": "ralsbuss",
+    "99": "ralsbuss",
+    "85": "angtag",
+    "80": "angtag",
+    "92": "ralsbuss",
+    "82": "angtag",
+    "94": "ralsbuss",
+    "84": "angtag",
+}
+
+ORANGE_RAIL_TRAIN_TYPES: dict[str, str] = {
+    "73": "angtag",
+    "77": "angtag",
+    "72": "angtag",
+    "76": "angtag",
 }
 
 
@@ -75,18 +102,18 @@ def _append_rail_definitions(
     out: list[tuple[str, str, str, list[Stop]]],
     timetable: str,
     direction: str,
-    route_code: str,
+    line_code: str,
     trains: dict[str, list[Stop]],
 ) -> None:
     for num, stops in trains.items():
         change = MARIELUND_TRAIN_CHANGES.get((direction, num))
         if change is None:
-            out.append((_rail_service_code(timetable, num, direction), timetable, route_code, stops))
+            out.append((_rail_service_code(timetable, num, direction), timetable, line_code, stops))
             continue
         cont_num, _cont_type = change
         leg1, leg2 = split_stops_at_marielund(stops)
-        out.append((_rail_service_code(timetable, num, direction), timetable, route_code, leg1))
-        out.append((_rail_service_code(timetable, cont_num, direction), timetable, route_code, leg2))
+        out.append((_rail_service_code(timetable, num, direction), timetable, line_code, leg1))
+        out.append((_rail_service_code(timetable, cont_num, direction), timetable, line_code, leg2))
 
 
 def rail_end_station_code(direction: str, *, after_train_change: bool) -> str:
@@ -98,30 +125,67 @@ def rail_end_station_code(direction: str, *, after_train_change: bool) -> str:
 def rail_train_type_slug(timetable: str, train_num: str) -> str:
     if timetable == "yellow":
         return YELLOW_RAIL_TRAIN_TYPES[train_num]
+    if timetable == "red":
+        return RED_RAIL_TRAIN_TYPES[train_num]
+    if timetable == "orange":
+        return ORANGE_RAIL_TRAIN_TYPES[train_num]
     return GREEN_RAIL_TRAIN_TYPES[train_num]
+
+
+def _csv_field(value: str, *, always_quote: bool = False) -> str:
+    if value == "":
+        return ""
+    needs_quote = always_quote or any(ch in value for ch in (",", '"', "\n"))
+    if needs_quote:
+        return f'"{value.replace(chr(34), chr(39))}"'
+    return value
+
+
+STATION_TITLE_NAMES: dict[str, str] = {
+    "uppsala-ostra": "Uppsala Östra",
+    "marielund": "Marielund",
+    "faringe": "Faringe",
+    "selkna": "Selknä",
+    "fjallnora": "Fjällnora",
+    "linnes-hammarby": "Linnés Hammarby",
+}
+
+
+def service_title_for(start_station_code: str, end_station_code: str, train_num: str) -> str:
+    """Build title from actual start/end station codes and train number."""
+    start = STATION_TITLE_NAMES.get(start_station_code, start_station_code)
+    end = STATION_TITLE_NAMES.get(end_station_code, end_station_code)
+    return f"{start} – {end} {train_num}"
 
 
 def rail_service_csv_row(
     service_code: str,
     timetable: str,
-    route_code: str,
+    line_code: str,
     train_num: str,
     end_station_code: str,
+    *,
+    start_station_code: str,
 ) -> str:
     label, color, note = RAIL_SERVICE_HIGHLIGHTS.get(service_code, ("", "", ""))
-    if note and ("," in note or '"' in note):
-        note_field = f'"{note.replace(chr(34), chr(39))}"'
-    else:
-        note_field = note
+    title = service_title_for(start_station_code, end_station_code, train_num)
     return (
-        f"{service_code},{timetable},{route_code},{train_num},{end_station_code},"
-        f",{label},{color},{note_field}"
+        f"{service_code},{timetable},,{line_code},{train_num},{end_station_code},"
+        f"{_csv_field(title, always_quote=True)},{_csv_field(label)},{color},"
+        f"{_csv_field(note, always_quote=bool(note))},,"
     )
 
 
+def is_synced_rail_service(service_code: str) -> bool:
+    """True for GRÖN/GUL/RÖD/ORANGE rail rows replaced by B-PDF sync (not vard/bus)."""
+    if service_code.startswith("green-vard-") or "-bus-" in service_code:
+        return False
+    return service_code.startswith(("green-", "yellow-", "red-", "orange-"))
+
+
 def is_synced_green_yellow_rail(service_code: str) -> bool:
-    """True for GRÖN/GUL rail rows replaced by sync (not vard, bus, red, orange)."""
-    if service_code.startswith(("red-", "orange-", "green-vard-")) or "-bus-" in service_code:
+    """Backward-compatible alias: GRÖN/GUL rail only (excludes red/orange)."""
+    if not is_synced_rail_service(service_code):
         return False
     return service_code.startswith(("green-", "yellow-"))
 
@@ -379,42 +443,104 @@ YELLOW_IN: dict[str, list[Stop]] = {
 }
 
 
-# RÖD / ORANGE – huvudlinje (tider från Anslagstidtabell; P/X via lennakatten_symbols).
-RED_OUT_TIMES: dict[str, list[str]] = {
-    "81": ["10:00", "10:04", "10:07", "10:12", "10:23", "10:25", "10:35", "10:46", "10:50", "10:54", "10:57", "11:10", "11:14", "11:25"],
-    "91": ["10:45", "10:48", "10:50", "10:53", "11:03", "11:04", "11:12", "11:42", "11:43", "11:47", "11:50", "11:54", "12:04", "12:07"],
-    "83": ["12:50", "12:54", "12:57", "13:02", "13:13", "13:15", "13:25", "13:33", "13:37", "13:41", "13:47", "14:00", "14:04", "14:15"],
-    "95": ["13:30", "13:33", "13:35", "13:38", "13:48", "13:49", "13:57", "15:44", "15:47", "15:50", "15:53", "16:03", "16:07", "16:15"],
-    "99": ["15:20", "15:23", "15:25", "15:28", "15:35", "15:36", "15:43", "15:44", "15:47", "15:50", "15:53", "16:03", "16:07", "16:15"],
-    "85": ["15:48", "15:52", "15:55", "16:00", "16:10", "16:12", "16:22", "16:39", "16:43", "16:48", "16:52", "17:05", "17:11", "17:22"],
-}
-RED_IN_TIMES: dict[str, list[str]] = {
-    "80": ["07:40", "07:49", "08:02", "08:15", "08:17", "08:22", "08:27", "08:30", "08:45", "08:51", "08:55", "09:04", "09:09", "09:12", "09:20"],
-    "92": ["09:40", "09:47", "09:57", "10:08", "10:10", "10:14", "10:17", "10:20", "11:20", "11:24", "11:27", "11:33", "11:36", "11:38", "11:47"],
-    "82": ["10:25", "10:30", "10:33", "10:40", "10:44", "10:46", "10:55", "11:00", "11:55", "12:01", "12:05", "12:14", "12:19", "12:22", "12:30"],
-    "94": ["12:27", "12:34", "12:41", "12:54", "12:56", "13:01", "13:04", "13:07", "14:05", "14:09", "14:12", "14:18", "14:21", "14:23", "14:32"],
-    "84": ["14:25", "14:31", "14:36", "14:46", "14:47", "14:52", "14:55", "14:58", "15:15", "15:15", "15:15", "15:15", "15:15", "15:15", "16:45"],
-}
-ORANGE_OUT_TIMES: dict[str, list[str]] = {
-    "73": ["11:15", "11:18", "11:20", "11:24", "11:37", "11:38", "11:47", "14:43", "14:47", "14:50", "14:54", "15:07", "15:11", "15:22"],
-    "77": ["13:55", "13:58", "14:00", "14:04", "14:17", "14:18", "14:27", "17:11", "17:14", "17:17", "17:23", "17:33", "17:36", "17:45"],
-}
-ORANGE_IN_TIMES: dict[str, list[str]] = {
-    "72": ["09:30", "09:37", "09:49", "09:59", "10:01", "10:06", "10:09", "10:12", "10:25", "10:30", "10:33", "10:40", "10:44", "10:46", "10:55"],
-    "76": ["15:30", "15:36", "15:42", "15:52", "15:53", "15:57", "16:00", "16:03", "16:03", "16:08", "16:10", "16:16", "16:19", "16:21", "16:30"],
-}
+def _stops_from_times(
+    stations: list[str],
+    times: list[str],
+    symbols: list[str],
+    *,
+    dwell: dict[str, tuple[str, str]] | None = None,
+) -> list[Stop]:
+    """Build Stop rows; optional dwell overrides (arr, dep) for named stations."""
+    dwell = dwell or {}
+    count = min(len(stations), len(times), len(symbols))
+    rows: list[Stop] = []
+    for i in range(count):
+        station = stations[i]
+        if station in dwell:
+            arr, dep = dwell[station]
+            rows.append((station, arr, dep, symbols[i]))
+        else:
+            rows.append((station, times[i], times[i], symbols[i]))
+    return rows
 
 
-def _rail_out_stops(prefix: str, train: str, times: list[str]) -> list[Stop]:
+def _rail_out_stops(prefix: str, train: str, times: list[str], **dwell_kw: tuple[str, str]) -> list[Stop]:
     symbols = symbols_for_train(prefix, train, "out")
-    count = min(len(UP_OUT), len(times), len(symbols))
-    return [(UP_OUT[i], times[i], times[i], symbols[i]) for i in range(count)]
+    stations = UP_OUT[: len(times)]
+    return _stops_from_times(stations, times, symbols[: len(times)], dwell=dwell_kw or None)
 
 
-def _rail_in_stops(prefix: str, train: str, times: list[str]) -> list[Stop]:
+def _rail_in_stops(prefix: str, train: str, times: list[str], **dwell_kw: tuple[str, str]) -> list[Stop]:
     symbols = symbols_for_train(prefix, train, "in")
-    count = min(len(FAR_IN), len(times), len(symbols))
-    return [(FAR_IN[i], times[i], times[i], symbols[i]) for i in range(count)]
+    # Short inbound legs start at Marielund (tail of FAR_IN).
+    if len(times) < len(FAR_IN):
+        stations = FAR_IN[-len(times) :]
+        symbols = symbols[-len(times) :] if len(symbols) >= len(times) else symbols
+    else:
+        stations = FAR_IN[: len(times)]
+        symbols = symbols[: len(times)]
+    return _stops_from_times(stations, times, symbols, dwell=dwell_kw or None)
+
+
+# RÖD / ORANGE – Anslagstidtabell-2026.pdf (7-stop short legs keep only real stops).
+RED_OUT: dict[str, list[Stop]] = {
+    "81": _rail_out_stops("red", "81", ["10:00", "10:04", "10:07", "10:12", "10:23", "10:25", "10:35"]),
+    "91": _rail_out_stops("red", "91", ["10:45", "10:48", "10:50", "10:53", "11:03", "11:04", "11:12"]),
+    "83": _rail_out_stops("red", "83", ["12:50", "12:54", "12:57", "13:02", "13:13", "13:15", "13:25"]),
+    "95": _rail_out_stops("red", "95", ["13:30", "13:33", "13:35", "13:38", "13:48", "13:49", "13:57"]),
+    "99": _rail_out_stops(
+        "red",
+        "99",
+        ["15:20", "15:23", "15:25", "15:28", "15:35", "15:36", "15:43", "15:44", "15:47", "15:50", "15:53", "16:03", "16:07", "16:15"],
+    ),
+    "85": _rail_out_stops(
+        "red",
+        "85",
+        ["15:48", "15:52", "15:55", "16:00", "16:10", "16:12", "16:22", "16:39", "16:43", "16:48", "16:52", "17:05", "17:11", "17:22"],
+        marielund=("16:22", "16:37"),
+    ),
+}
+
+RED_IN: dict[str, list[Stop]] = {
+    "80": _rail_in_stops(
+        "red",
+        "80",
+        ["07:40", "07:49", "08:02", "08:15", "08:17", "08:22", "08:27", "08:30", "08:51", "08:55", "09:04", "09:09", "09:12", "09:20"],
+        marielund=("08:30", "08:45"),
+        almunge=("07:57", "08:02"),
+    ),
+    "92": _rail_in_stops("red", "92", ["11:20", "11:24", "11:27", "11:33", "11:36", "11:38", "11:47"]),
+    "82": _rail_in_stops("red", "82", ["11:55", "12:01", "12:05", "12:14", "12:19", "12:22", "12:30"]),
+    "94": _rail_in_stops("red", "94", ["14:05", "14:09", "14:12", "14:18", "14:21", "14:23", "14:32"]),
+    "84": _rail_in_stops("red", "84", ["14:40", "14:46", "14:50", "14:59", "15:04", "15:07", "15:15"]),
+}
+
+ORANGE_OUT: dict[str, list[Stop]] = {
+    "73": _rail_out_stops("orange", "73", ["11:15", "11:18", "11:20", "11:24", "11:37", "11:38", "11:47"]),
+    "77": _rail_out_stops(
+        "orange",
+        "77",
+        ["13:55", "13:58", "14:00", "14:04", "14:17", "14:18", "14:27", "14:43", "14:47", "14:50", "14:54", "15:07", "15:11", "15:22"],
+        marielund=("14:27", "14:42"),
+    ),
+}
+
+ORANGE_IN: dict[str, list[Stop]] = {
+    "72": _rail_in_stops(
+        "orange",
+        "72",
+        ["09:30", "09:37", "09:49", "09:59", "10:01", "10:06", "10:09", "10:12", "10:30", "10:33", "10:40", "10:44", "10:46", "10:55"],
+        marielund=("10:12", "10:25"),
+        almunge=("09:45", "09:49"),
+    ),
+    "76": _rail_in_stops("orange", "76", ["13:00", "13:05", "13:08", "13:15", "13:19", "13:21", "13:32"]),
+}
+
+# Legacy aliases used by generate-lennakatten-extra-timetables.py
+RED_OUT_TIMES = {num: [dep or arr for _s, arr, dep, _sym in stops] for num, stops in RED_OUT.items()}
+RED_IN_TIMES = {num: [dep or arr for _s, arr, dep, _sym in stops] for num, stops in RED_IN.items()}
+ORANGE_OUT_TIMES = {num: [dep or arr for _s, arr, dep, _sym in stops] for num, stops in ORANGE_OUT.items()}
+ORANGE_IN_TIMES = {num: [dep or arr for _s, arr, dep, _sym in stops] for num, stops in ORANGE_IN.items()}
 
 
 # Anslutningsbussar – blå stjärnrader i GRÖN-tabellen (Från Selknä* / Till Fjällnora* m.m.).
@@ -455,52 +581,65 @@ GREEN_BUSS_IN: dict[str, list[Stop]] = {
 
 
 def service_definitions() -> list[tuple[str, str, str, list[Stop]]]:
-    """Return (service_code, timetable, route_code, stops)."""
+    """Return (service_code, timetable, line_code, stops) for GRÖN/GUL rail + green bus."""
     out: list[tuple[str, str, str, list[Stop]]] = []
-    _append_rail_definitions(out, "green", "out", "uppsala-faringe", GREEN_OUT)
-    _append_rail_definitions(out, "green", "in", "faringe-uppsala-ostra", GREEN_IN)
+    _append_rail_definitions(out, "green", "out", "main", GREEN_OUT)
+    _append_rail_definitions(out, "green", "in", "main", GREEN_IN)
     for num, stops in YELLOW_OUT.items():
-        out.append((f"yellow-{num}-out", "yellow", "uppsala-faringe", stops))
+        out.append((f"yellow-{num}-out", "yellow", "main", stops))
     for num, stops in YELLOW_IN.items():
-        out.append((f"yellow-{num}-in", "yellow", "faringe-uppsala-ostra", stops))
+        out.append((f"yellow-{num}-in", "yellow", "main", stops))
     for num, stops in GREEN_BUSS_OUT.items():
-        out.append((f"green-b{num}-bus-out", "green-buss", "selkna-fjallnora", stops))
+        out.append((f"green-b{num}-bus-out", "green-buss", "fjallnora", stops))
     for num, stops in GREEN_BUSS_IN.items():
-        out.append((f"green-b{num}-bus-in", "green-buss", "fjallnora-selkna", stops))
+        out.append((f"green-b{num}-bus-in", "green-buss", "fjallnora", stops))
     return out
 
 
-def service_csv_rows() -> list[str]:
-    """services.csv data rows (no header) for GRÖN/GUL rail and bus from PDF tables."""
+def _end_station_for_rail(service_code: str, stops: list[Stop]) -> str:
+    direction = "out" if service_code.endswith("-out") else "in"
+    train_num = service_code.split("-")[1]
     cont_nums = {cont for (_d, _n), (cont, _t) in MARIELUND_TRAIN_CHANGES.items()}
     incoming_with_change = {inc for (_d, inc), (_c, _t) in MARIELUND_TRAIN_CHANGES.items()}
+    if train_num in cont_nums:
+        return rail_end_station_code(direction, after_train_change=True)
+    if train_num in incoming_with_change:
+        return rail_end_station_code(direction, after_train_change=False)
+    return stops[-1][0]
+
+
+def _csv_rows_for_definitions(defs: list[tuple[str, str, str, list[Stop]]]) -> list[str]:
     rows: list[str] = []
-    for service_code, timetable, route_code, stops in service_definitions():
+    for service_code, timetable, line_code, stops in defs:
         if "-bus-" in service_code:
             bpart = service_code.split("-")[1]
             train_num = f"B{bpart[1:]}" if bpart.startswith("b") else bpart
             end = stops[-1][0]
-            rows.append(rail_service_csv_row(service_code, timetable, route_code, train_num, end))
-            continue
-
-        direction = "out" if service_code.endswith("-out") else "in"
-        train_num = service_code.split("-")[1]
-        if train_num in cont_nums:
-            end = rail_end_station_code(direction, after_train_change=True)
-        elif train_num in incoming_with_change:
-            end = rail_end_station_code(direction, after_train_change=False)
-        elif direction == "out":
-            end = "faringe"
         else:
-            end = "uppsala-ostra"
-        rows.append(rail_service_csv_row(service_code, timetable, route_code, train_num, end))
+            train_num = service_code.split("-")[1]
+            end = _end_station_for_rail(service_code, stops)
+        rows.append(
+            rail_service_csv_row(
+                service_code,
+                timetable,
+                line_code,
+                train_num,
+                end,
+                start_station_code=stops[0][0],
+            )
+        )
     return rows
+
+
+def service_csv_rows() -> list[str]:
+    """services.csv data rows (no header) for synced GRÖN/GUL rail and green bus."""
+    return _csv_rows_for_definitions(service_definitions())
 
 
 def service_train_type_rows() -> list[str]:
     """service_train_types.csv data rows for synced GRÖN/GUL rail and bus."""
     rows: list[str] = []
-    for service_code, timetable, _route, _stops in service_definitions():
+    for service_code, timetable, _line, _stops in service_definitions():
         if "-bus-" in service_code:
             rows.append(f"{service_code},buss")
             continue
@@ -510,17 +649,38 @@ def service_train_type_rows() -> list[str]:
 
 
 def red_orange_service_definitions() -> list[tuple[str, str, str, list[Stop]]]:
-    """Return (service_code, timetable, route_code, stops) for RÖD/ORANGE rail."""
+    """Return (service_code, timetable, line_code, stops) for RÖD/ORANGE rail."""
     out: list[tuple[str, str, str, list[Stop]]] = []
-    for num, times in RED_OUT_TIMES.items():
-        out.append((f"red-{num}-out", "red", "uppsala-faringe", _rail_out_stops("red", num, times)))
-    for num, times in RED_IN_TIMES.items():
-        out.append((f"red-{num}-in", "red", "faringe-uppsala-ostra", _rail_in_stops("red", num, times)))
-    for num, times in ORANGE_OUT_TIMES.items():
-        out.append((f"orange-{num}-out", "orange", "uppsala-faringe", _rail_out_stops("orange", num, times)))
-    for num, times in ORANGE_IN_TIMES.items():
-        out.append((f"orange-{num}-in", "orange", "faringe-uppsala-ostra", _rail_in_stops("orange", num, times)))
+    for num, stops in RED_OUT.items():
+        out.append((f"red-{num}-out", "red", "main", stops))
+    for num, stops in RED_IN.items():
+        out.append((f"red-{num}-in", "red", "main", stops))
+    for num, stops in ORANGE_OUT.items():
+        out.append((f"orange-{num}-out", "orange", "main", stops))
+    for num, stops in ORANGE_IN.items():
+        out.append((f"orange-{num}-in", "orange", "main", stops))
     return out
+
+
+def red_orange_service_csv_rows() -> list[str]:
+    return _csv_rows_for_definitions(red_orange_service_definitions())
+
+
+def red_orange_train_type_rows() -> list[str]:
+    rows: list[str] = []
+    for service_code, timetable, _line, _stops in red_orange_service_definitions():
+        train_num = service_code.split("-")[1]
+        rows.append(f"{service_code},{rail_train_type_slug(timetable, train_num)}")
+    return rows
+
+
+def all_rail_service_definitions() -> list[tuple[str, str, str, list[Stop]]]:
+    """GRÖN/GUL/RÖD/ORANGE rail (no bus)."""
+    return [
+        row
+        for row in service_definitions() + red_orange_service_definitions()
+        if "-bus-" not in row[0]
+    ]
 
 
 def pdf_service_definitions() -> list[tuple[str, str, str, list[Stop]]]:

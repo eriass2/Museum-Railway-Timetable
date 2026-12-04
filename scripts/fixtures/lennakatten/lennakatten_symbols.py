@@ -189,37 +189,38 @@ def flags_for_stations(symbols: list[str]) -> list[tuple[int, int]]:
 
 
 # Hand-curated from Anslagstidtabell-2026.pdf (RÖD / ORANGE blocks).
+# Short legs use only the stations the train actually serves (7 stops).
 RED_OUT_SYMBOLS: dict[str, list[str]] = {
-    "81": ["P", "P", "P", "X", "", "X", "", "", "", "", "", "", "", ""],
-    "91": ["P", "P", "P", "X", "", "X", "", "", "", "", "", "", "", ""],
-    "83": ["P", "P", "P", "X", "", "X", "", "", "", "", "", "", "", ""],
-    "95": ["P", "P", "P", "X", "", "X", "", "", "", "", "", "", "", ""],
+    "81": ["P", "P", "P", "X", "", "X", ""],
+    "91": ["P", "P", "P", "X", "", "X", ""],
+    "83": ["P", "P", "P", "X", "", "X", ""],
+    "95": ["P", "P", "P", "X", "", "X", ""],
     "99": ["P", "X", "X", "X", "", "X", "X", "X", "X", "X", "X", "", "X", ""],
     "85": ["P", "X", "X", "X", "", "X", "", "X", "X", "X", "X", "", "X", ""],
 }
 
 RED_IN_SYMBOLS: dict[str, list[str]] = {
-    # FAR_IN order (faringe → uppsala-ostra).
-    "80": ["P", "X", "", "X", "X", "X", "X", "X", "X", "X", "", "X", "X", ""],
-    "92": ["P", "X", "", "X", "X", "X", "X", "X", "X", "X", "", "X", "X", ""],
-    "82": ["P", "X", "", "X", "X", "X", "X", "X", "X", "X", "", "X", "X", ""],
-    "94": ["P", "X", "", "X", "X", "X", "X", "X", "X", "X", "", "X", "X", ""],
-    "84": ["P", "X", "", "X", "X", "X", "X", "", "", "", "", "", "", ""],
+    # FAR_IN order for full trains; short Ml→Uö lists are 7 symbols (Ml..Uö).
+    "80": ["P", "X", "", "X", "X", "X", "X", "", "X", "", "X", "X", "X", ""],
+    "92": ["P", "X", "", "X", "X", "X", ""],
+    "82": ["P", "X", "", "X", "X", "X", ""],
+    "94": ["P", "X", "", "X", "X", "X", ""],
+    "84": ["P", "X", "", "X", "X", "X", ""],
 }
 
 ORANGE_OUT_SYMBOLS: dict[str, list[str]] = {
-    "73": ["P", "P", "P", "X", "", "X", "", "X", "X", "X", "X", "", "X", ""],
-    "77": ["P", "P", "P", "X", "", "X", "", "X", "X", "X", "X", "", "X", ""],
+    "73": ["P", "P", "P", "X", "", "X", ""],
+    "77": ["P", "P", "P", "X", "", "X", "", "X", "X", "X", "", "", "X", ""],
 }
 
 ORANGE_IN_SYMBOLS: dict[str, list[str]] = {
-    "72": ["P", "X", "", "X", "X", "X", "X", "X", "X", "X", "", "X", "X", ""],
-    "76": ["P", "X", "", "X", "X", "X", "X", "X", "X", "X", "", "X", "X", ""],
+    "72": ["P", "X", "", "X", "X", "X", "X", "", "X", "", "X", "X", "X", ""],
+    "76": ["P", "X", "", "X", "X", "X", ""],
 }
 
 
 def symbols_for_train(prefix: str, train: str, direction: str) -> list[str]:
-    """Return 14 PDF symbols in travel order (UP_OUT outbound, FAR_IN inbound)."""
+    """Return PDF symbols in travel order (length matches the train's stop list)."""
     maps: dict[str, dict[str, list[str]]] = {
         "red:out": RED_OUT_SYMBOLS,
         "red:in": RED_IN_SYMBOLS,
@@ -227,8 +228,8 @@ def symbols_for_train(prefix: str, train: str, direction: str) -> list[str]:
         "orange:in": ORANGE_IN_SYMBOLS,
     }
     table = maps.get(f"{prefix}:{direction}", {})
+    if train in table:
+        return list(table[train])
     if direction == "out":
-        default = ["P"] + [""] * (len(UP_OUT) - 1)
-    else:
-        default = ["P"] + [""] * (len(FAR_IN) - 1)
-    return table.get(train, default)
+        return ["P"] + [""] * (len(UP_OUT) - 1)
+    return ["P"] + [""] * (len(FAR_IN) - 1)
