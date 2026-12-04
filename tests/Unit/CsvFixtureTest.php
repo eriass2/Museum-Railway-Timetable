@@ -218,16 +218,60 @@ final class CsvFixtureTest extends TestCase {
 		self::assertNotContains( '2026-07-03', $dates, 'GUL Friday must not have green-buss' );
 	}
 
+	public function test_timetables_csv_calendar_rules_match_timetable_dates(): void {
+		$codes = array();
+		foreach ( $this->fixture_files()['timetables.csv'] ?? array() as $row ) {
+			$code = (string) ( $row['timetable_code'] ?? '' );
+			if ( $code !== '' ) {
+				$codes[] = $code;
+			}
+		}
+		self::assertCount( 7, $codes );
+		foreach ( $codes as $code ) {
+			self::assertSame(
+				MRT_csv_fixture_timetable_dates( $code ),
+				MRT_csv_fixture_timetable_dates_from_calendar_rule( $code ),
+				$code . ' calendar expansion must match timetable_dates.csv'
+			);
+		}
+	}
+
 	public function test_thuns_express_highlight_is_csv_driven_per_service(): void {
-		$green_out = $this->fixture_service_row( 'green-93-out' );
-		$green_in  = $this->fixture_service_row( 'green-96-in' );
-		$plain     = $this->fixture_service_row( 'green-71-out' );
+		$green_out  = $this->fixture_service_row( 'green-93-out' );
+		$green_in   = $this->fixture_service_row( 'green-96-in' );
+		$yellow_out = $this->fixture_service_row( 'yellow-101-out' );
+		$yellow_in  = $this->fixture_service_row( 'yellow-100-in' );
+		$plain      = $this->fixture_service_row( 'green-71-out' );
 
 		self::assertSame( 'Thun\'s-expressen', $green_out['highlight_label'] ?? '' );
 		self::assertSame( '#fff9c4', $green_out['highlight_color'] ?? '' );
 		self::assertNotSame( '', $green_out['highlight_note'] ?? '' );
 		self::assertSame( 'Thun\'s-expressen', $green_in['highlight_label'] ?? '' );
+		self::assertSame( 'Thun\'s-expressen', $yellow_out['highlight_label'] ?? '' );
+		self::assertSame( '#fff9c4', $yellow_out['highlight_color'] ?? '' );
+		self::assertNotSame( '', $yellow_out['highlight_note'] ?? '' );
+		self::assertSame( 'Thun\'s-expressen', $yellow_in['highlight_label'] ?? '' );
 		self::assertSame( '', $plain['highlight_label'] ?? '' );
+	}
+
+	public function test_short_red_and_orange_rail_services_have_seven_stops_and_marielund_endpoints(): void {
+		$outbound = array( 'red-81-out', 'red-83-out', 'red-91-out', 'red-95-out', 'orange-73-out' );
+		$inbound  = array( 'red-82-in', 'red-84-in', 'red-92-in', 'red-94-in', 'orange-76-in' );
+
+		foreach ( $outbound as $code ) {
+			$row = $this->fixture_service_row( $code );
+			$num = (string) ( $row['service_number'] ?? '' );
+			self::assertSame( 7, $this->fixture_stoptime_count( $code ), $code );
+			self::assertSame( 'marielund', $row['end_station_code'] ?? '', $code );
+			self::assertSame( 'Uppsala Östra – Marielund ' . $num, $row['title'] ?? '', $code );
+		}
+		foreach ( $inbound as $code ) {
+			$row = $this->fixture_service_row( $code );
+			$num = (string) ( $row['service_number'] ?? '' );
+			self::assertSame( 7, $this->fixture_stoptime_count( $code ), $code );
+			self::assertSame( 'uppsala-ostra', $row['end_station_code'] ?? '', $code );
+			self::assertSame( 'Marielund – Uppsala Östra ' . $num, $row['title'] ?? '', $code );
+		}
 	}
 
 	/**

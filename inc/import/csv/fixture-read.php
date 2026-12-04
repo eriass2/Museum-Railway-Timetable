@@ -96,6 +96,31 @@ function MRT_csv_fixture_timetable_dates( string $timetable_code ): array {
 }
 
 /**
+ * Expand timetables.csv calendar columns for one timetable (must match timetable_dates.csv).
+ *
+ * @param string $timetable_code
+ * @return list<string>
+ */
+function MRT_csv_fixture_timetable_dates_from_calendar_rule( string $timetable_code ): array {
+	MRT_csv_ensure_fixture_read_deps();
+	require_once MRT_PATH . 'inc/domain/timetable/timetable-calendar-rule.php';
+	if ( ! function_exists( 'MRT_csv_calendar_rule_from_timetable_row' ) ) {
+		require_once MRT_PATH . 'inc/import/csv/import/import-entities-services.php';
+	}
+	foreach ( (array) ( MRT_csv_get_fixture_package()['files']['timetables.csv'] ?? array() ) as $row ) {
+		if ( ( $row['timetable_code'] ?? '' ) !== $timetable_code ) {
+			continue;
+		}
+		$rule = MRT_csv_calendar_rule_from_timetable_row( $row );
+		if ( $rule === null ) {
+			return array();
+		}
+		return MRT_expand_timetable_calendar_rule( $rule );
+	}
+	return array();
+}
+
+/**
  * GRÖN timetable dates from fixture.
  *
  * @return array<int, string>
