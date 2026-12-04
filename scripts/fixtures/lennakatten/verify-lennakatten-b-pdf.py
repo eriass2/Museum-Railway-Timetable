@@ -152,6 +152,44 @@ def verify_train_71_stickprov(stops: list[BStop]) -> list[str]:
     return errors
 
 
+def _clock_minutes(value: str) -> int | None:
+    if not value or ":" not in value:
+        return None
+    hour_s, minute_s = value.split(":", 1)
+    if not hour_s.isdigit() or not minute_s.isdigit():
+        return None
+    return int(hour_s) * 60 + int(minute_s)
+
+
+def verify_stoptimes_monotonic(by_service: dict[str, list[dict[str, str]]]) -> list[str]:
+    """Every stop must have arrival <= departure; times must not go backwards along a trip."""
+    errors: list[str] = []
+    for service_code, rows in sorted(by_service.items()):
+        prev_minutes: int | None = None
+        for row in rows:
+            station = row.get("station_code", "")
+            seq = row.get("sequence", "?")
+            arrival = row.get("arrival_time", "")
+            departure = row.get("departure_time", "")
+            arr_m = _clock_minutes(arrival)
+            dep_m = _clock_minutes(departure)
+            if arr_m is not None and dep_m is not None and arr_m > dep_m:
+                errors.append(
+                    f"{service_code} #{seq} {station}: arrival {arrival!r} > departure {departure!r}"
+                )
+            for label, minutes in (("arrival", arr_m), ("departure", dep_m)):
+                if minutes is None:
+                    continue
+                if prev_minutes is not None and minutes < prev_minutes:
+                    errors.append(
+                        f"{service_code} #{seq} {station}: {label} goes backwards "
+                        f"({minutes // 60:02d}:{minutes % 60:02d} < "
+                        f"{prev_minutes // 60:02d}:{prev_minutes % 60:02d})"
+                    )
+                prev_minutes = minutes
+    return errors
+
+
 def pdf_readable() -> bool:
     if not B_PDF.is_file():
         return False
@@ -178,9 +216,13 @@ def main() -> int:
         failures.extend(compare_service(service_code, expected_stops, by_service.get(service_code)))
 
     failures.extend(verify_train_71_stickprov(expected_by_service.get("green-71-out", [])))
+    failures.extend(verify_stoptimes_monotonic(by_service))
 
     print(f"B PDF present: {B_PDF.is_file()}  readable: {pdf_readable()}")
-    print(f"Checked {len(expected_by_service)} GRÖN/GUL rail services against Tidtabellsboken del B")
+    print(
+        f"Checked {len(expected_by_service)} GRÖN/GUL/RÖD/ORANGE rail services "
+        "against Tidtabellsboken del B"
+    )
 
     if failures:
         print(f"\nFAILURES ({len(failures)}):")
@@ -190,7 +232,7 @@ def main() -> int:
             print(f"... and {len(failures) - 80} more")
         return 1
 
-    print("All GRÖN/GUL rail services match Tidtabellsboken del B.")
+    print("All GRÖN/GUL/RÖD/ORANGE rail services match Tidtabellsboken del B.")
     return 0
 
 

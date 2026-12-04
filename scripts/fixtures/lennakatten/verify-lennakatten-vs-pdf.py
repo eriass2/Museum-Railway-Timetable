@@ -7,8 +7,12 @@ import csv
 import sys
 from pathlib import Path
 
-from lennakatten_anslag_tables import is_synced_green_yellow_rail, pdf_service_definitions
-from lennakatten_calendar import expected_green_buss_dates, expected_red_buss_dates
+from lennakatten_anslag_tables import is_synced_rail_service, pdf_service_definitions
+from lennakatten_calendar import (
+    expand_timetable_calendar_rule,
+    expected_green_buss_dates,
+    expected_red_buss_dates,
+)
 from lennakatten_symbols import four_modes_from_flags, symbol_to_flags
 from repo_paths import FIXTURE_DIR, REPO_ROOT, REFERENCE_PDF_DIR
 
@@ -114,6 +118,12 @@ def load_timetable_dates() -> dict[str, list[str]]:
     return by_code
 
 
+def load_timetables() -> list[dict[str, str]]:
+    path = FIXTURE / "timetables.csv"
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
 def verify_green_buss_calendar(dates_by_code: dict[str, list[str]]) -> list[str]:
     expected = expected_green_buss_dates(
         dates_by_code.get("green", []),
@@ -145,6 +155,27 @@ def verify_red_buss_calendar(dates_by_code: dict[str, list[str]]) -> list[str]:
     return errors
 
 
+def verify_timetable_calendar_expansion(dates_by_code: dict[str, list[str]]) -> list[str]:
+    """timetables.csv calendar columns must expand to timetable_dates.csv (all codes)."""
+    errors: list[str] = []
+    for row in load_timetables():
+        code = (row.get("timetable_code") or "").strip()
+        if not code:
+            continue
+        expected = expand_timetable_calendar_rule(row)
+        actual = dates_by_code.get(code, [])
+        if actual != expected:
+            extra = sorted(set(actual) - set(expected))
+            missing = sorted(set(expected) - set(actual))
+            if missing:
+                errors.append(f"{code} calendar missing dates: {', '.join(missing[:12])}")
+            if extra:
+                errors.append(f"{code} calendar extra dates: {', '.join(extra[:12])}")
+            if not missing and not extra:
+                errors.append(f"{code}: expanded calendar order mismatch")
+    return errors
+
+
 def pdf_readable() -> bool:
     if not PDF.is_file():
         return False
@@ -167,15 +198,21 @@ def main() -> int:
     services = pdf_service_definitions()
 
     dates_by_code = load_timetable_dates()
-    for service_code, _tt, _route, stops in services:
-        if is_synced_green_yellow_rail(service_code):
+    checked_bus = 0
+    for service_code, _tt, _line, stops in services:
+        if is_synced_rail_service(service_code):
             continue
+        checked_bus += 1
         failures.extend(compare_service(service_code, stops, by_service.get(service_code)))
     failures.extend(verify_green_buss_calendar(dates_by_code))
     failures.extend(verify_red_buss_calendar(dates_by_code))
+    failures.extend(verify_timetable_calendar_expansion(dates_by_code))
 
     print(f"PDF present: {PDF.is_file()}  readable: {pdf_readable()}")
-    print(f"Checked {len(services)} Anslagstidtabell services (RÖD/ORANGE rail + GRÖN/GUL bus; GRÖN/GUL rail via B-PDF)")
+    print(
+        f"Checked {checked_bus} Anslagstidtabell bus services "
+        "(GRÖN/GUL/RÖD/ORANGE rail via B-PDF)"
+    )
     print(
         f"Checked green-buss calendar: {len(dates_by_code.get('green-buss', []))} days "
         "(1/7-16/8 on green traffic days)"
@@ -184,6 +221,7 @@ def main() -> int:
         f"Checked red-buss calendar: {len(dates_by_code.get('red-buss', []))} days "
         "(1/7-16/8 on red Sundays)"
     )
+    print("Checked timetables.csv calendar expansion vs timetable_dates.csv")
 
     if failures:
         print(f"\nFAILURES ({len(failures)}):")
@@ -193,7 +231,7 @@ def main() -> int:
             print(f"... and {len(failures) - 80} more")
         return 1
 
-    print("All Anslagstidtabell-backed services match (bus + RÖD/ORANGE rail).")
+    print("All Anslagstidtabell-backed bus services and calendars match.")
     return 0
 
 
