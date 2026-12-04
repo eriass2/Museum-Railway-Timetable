@@ -60,6 +60,20 @@ const { cfg, form, dirty, loading, error, saveMsg, load, submit } = useSettingsP
                 </td>
               </tr>
               <tr>
+                <th scope="row">{{ adminStr(cfg, 'settingsAgencyId') }}</th>
+                <td>
+                  <input v-model="form.agency_id" type="text" class="regular-text" />
+                  <p class="description">{{ adminStr(cfg, 'settingsAgencyIdHint') }}</p>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">{{ adminStr(cfg, 'settingsAgencyTimezone') }}</th>
+                <td>
+                  <input v-model="form.agency_timezone" type="text" class="regular-text" />
+                  <p class="description">{{ adminStr(cfg, 'settingsAgencyTimezoneHint') }}</p>
+                </td>
+              </tr>
+              <tr>
                 <th scope="row">{{ adminStr(cfg, 'settingsTicketUrl') }}</th>
                 <td>
                   <input v-model="form.ticket_url" type="url" class="large-text" />

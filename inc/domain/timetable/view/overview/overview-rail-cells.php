@@ -85,23 +85,25 @@ function MRT_timetable_time_cell_json(
 	);
 	if ( ! is_array( $stop ) ) {
 		$cell['edit'] = array(
-			'arrival'         => '',
-			'departure'       => '',
-			'stopsHere'       => false,
-			'pickupMode'      => 'scheduled',
-			'dropoffMode'     => 'scheduled',
-			'approximateTime' => false,
+			'arrival'             => '',
+			'departure'           => '',
+			'stopsHere'           => false,
+			'pickupMode'          => 'scheduled',
+			'dropoffMode'         => 'scheduled',
+			'approximateTime'     => false,
+			'inServiceTimetable'  => true,
 		);
 		return $cell;
 	}
 	$cell['approximateTime'] = ! empty( $stop['approximate_time'] );
 	$cell['edit']            = array(
-		'arrival'         => (string) ( $stop['arrival_time'] ?? '' ),
-		'departure'       => (string) ( $stop['departure_time'] ?? '' ),
-		'stopsHere'       => true,
-		'pickupMode'      => MRT_stop_time_effective_pickup( $stop ),
-		'dropoffMode'     => MRT_stop_time_effective_dropoff( $stop ),
-		'approximateTime' => ! empty( $stop['approximate_time'] ),
+		'arrival'             => (string) ( $stop['arrival_time'] ?? '' ),
+		'departure'           => (string) ( $stop['departure_time'] ?? '' ),
+		'stopsHere'           => true,
+		'pickupMode'          => MRT_stop_time_effective_pickup( $stop ),
+		'dropoffMode'         => MRT_stop_time_effective_dropoff( $stop ),
+		'approximateTime'     => ! empty( $stop['approximate_time'] ),
+		'inServiceTimetable'  => ! isset( $stop['in_service_timetable'] ) || ! empty( $stop['in_service_timetable'] ),
 	);
 	return $cell;
 }

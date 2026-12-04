@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync GRÖN/GUL rail + bus fixture CSV from Anslagstidtabell tables."""
+"""Sync GRÖN/GUL/RÖD/ORANGE rail + green bus fixture CSV from B-PDF + anslag."""
 
 from __future__ import annotations
 
@@ -7,7 +7,10 @@ import sys
 from pathlib import Path
 
 from lennakatten_anslag_tables import (
-    is_synced_green_yellow_rail,
+    SERVICES_CSV_HEADER,
+    is_synced_rail_service,
+    red_orange_service_csv_rows,
+    red_orange_train_type_rows,
     service_csv_rows,
     service_definitions,
     service_train_type_rows,
@@ -42,7 +45,7 @@ def b_rail_stop_rows() -> list[str]:
 
 
 def synced_bus_codes() -> set[str]:
-    return {code for code, _tt, _route, _stops in service_definitions() if "-bus-" in code}
+    return {code for code, _tt, _line, _stops in service_definitions() if "-bus-" in code}
 
 
 def replace_synced_lines(existing: list[str], new_rows: list[str], *, header: str | None = None) -> list[str]:
@@ -52,7 +55,7 @@ def replace_synced_lines(existing: list[str], new_rows: list[str], *, header: st
         if not line.strip():
             continue
         code = line.split(",", 1)[0]
-        if is_synced_green_yellow_rail(code) or code in bus_codes:
+        if is_synced_rail_service(code) or code in bus_codes:
             continue
         kept.append(line)
     kept.extend(new_rows)
@@ -65,7 +68,7 @@ def main() -> int:
         return 1
 
     stoptime_rows: list[str] = b_rail_stop_rows()
-    for service_code, _tt, _route, stops in service_definitions():
+    for service_code, _tt, _line, stops in service_definitions():
         if "-bus-" not in service_code:
             continue
         stoptime_rows.extend(anslag_bus_stop_rows(service_code, stops))
@@ -74,9 +77,13 @@ def main() -> int:
     stoptimes_path = FIXTURE / "stoptimes.csv"
     train_types_path = FIXTURE / "service_train_types.csv"
 
+    service_rows = service_csv_rows() + red_orange_service_csv_rows()
+    train_type_rows = service_train_type_rows() + red_orange_train_type_rows()
+
     services_lines = replace_synced_lines(
         services_path.read_text(encoding="utf-8-sig").splitlines(),
-        service_csv_rows(),
+        service_rows,
+        header=SERVICES_CSV_HEADER,
     )
     stoptimes_lines = replace_synced_lines(
         stoptimes_path.read_text(encoding="utf-8-sig").splitlines(),
@@ -85,7 +92,7 @@ def main() -> int:
     )
     train_types_lines = replace_synced_lines(
         train_types_path.read_text(encoding="utf-8-sig").splitlines(),
-        service_train_type_rows(),
+        train_type_rows,
     )
     services_lines, stoptimes_lines, train_types_lines = refresh_green_vard_lines(
         services_lines,
@@ -97,8 +104,10 @@ def main() -> int:
     stoptimes_path.write_text("\n".join(stoptimes_lines) + "\n", encoding="utf-8")
     train_types_path.write_text("\n".join(train_types_lines) + "\n", encoding="utf-8")
 
-    rail = sum(1 for c, _t, _r, _s in service_definitions() if "-bus-" not in c)
-    bus = sum(1 for c, _t, _r, _s in service_definitions() if "-bus-" in c)
+    rail = sum(1 for c, _t, _l, _s in service_definitions() if "-bus-" not in c) + len(
+        red_orange_service_csv_rows()
+    )
+    bus = sum(1 for c, _t, _l, _s in service_definitions() if "-bus-" in c)
     vard = sum(1 for line in services_lines if line.startswith("green-vard-"))
     print(
         f"Synced {rail} rail + {bus} bus services in {FIXTURE.name}; "

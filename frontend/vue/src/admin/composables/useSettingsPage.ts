@@ -12,6 +12,8 @@ const DEFAULT_SETTINGS: SettingsPayload = {
   enabled: true,
   note: '',
   operator_name: '',
+  agency_id: 'museum',
+  agency_timezone: 'Europe/Stockholm',
   ticket_url: '',
   hero_background_url: '',
   wizard_beta_enabled: false,

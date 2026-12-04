@@ -2,6 +2,8 @@
 enabled,1
 note,
 operator_name,Lennakatten
+agency_id,lennakatten
+agency_timezone,Europe/Stockholm
 ticket_url,https://www.lennakatten.se/biljetter/
 hero_background_url,testdata/images/wizard-hero-bosshus.jpg
 wizard_beta_enabled,1

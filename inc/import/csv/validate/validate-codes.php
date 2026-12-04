@@ -37,7 +37,7 @@ function MRT_csv_resolve_package_codes( array $package, array &$errors ): array 
 	if ( in_array( 'lines', $includes, true ) ) {
 		MRT_csv_resolve_lines( $files, $resolved, $errors );
 	}
-	if ( in_array( 'routes', $includes, true ) ) {
+	if ( in_array( 'routes', $includes, true ) || in_array( 'lines', $includes, true ) ) {
 		MRT_csv_resolve_routes( $files, $resolved, $errors );
 	}
 	if ( in_array( 'timetables', $includes, true ) ) {

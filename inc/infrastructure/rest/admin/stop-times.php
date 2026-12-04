@@ -98,7 +98,7 @@ function MRT_rest_normalize_stops_payload( array $stops ): array {
 		if ( ! is_array( $stop ) ) {
 			continue;
 		}
-		$normalized[] = array(
+		$row = array(
 			'station_id'             => (int) ( $stop['station_id'] ?? $stop['id'] ?? 0 ),
 			'stops_here'             => ! empty( $stop['stops_here'] ) ? '1' : '0',
 			'arrival'                => (string) ( $stop['arrival'] ?? $stop['arrival_time'] ?? '' ),
@@ -108,6 +108,12 @@ function MRT_rest_normalize_stops_payload( array $stops ): array {
 			'approximate'            => ( ! empty( $stop['approximate'] ?? null ) || ! empty( $stop['approximate_time'] ?? null ) ) ? '1' : '',
 			'in_service_timetable'   => isset( $stop['in_service_timetable'] ) ? (int) $stop['in_service_timetable'] : 1,
 		);
+		foreach ( array( 'ank_pickup_mode', 'ank_dropoff_mode', 'avg_pickup_mode', 'avg_dropoff_mode' ) as $col ) {
+			if ( isset( $stop[ $col ] ) && $stop[ $col ] !== '' ) {
+				$row[ $col ] = (string) $stop[ $col ];
+			}
+		}
+		$normalized[] = $row;
 	}
 	return $normalized;
 }

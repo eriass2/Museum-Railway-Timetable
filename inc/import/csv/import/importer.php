@@ -71,7 +71,7 @@ function MRT_csv_run_import( array $package ): array {
 	if ( in_array( 'lines', $includes, true ) ) {
 		$stats['lines'] = MRT_csv_import_lines( $files );
 	}
-	if ( in_array( 'routes', $includes, true ) ) {
+	if ( in_array( 'routes', $includes, true ) || in_array( 'lines', $includes, true ) ) {
 		$stats['routes'] = MRT_csv_import_routes( $files, $maps );
 	}
 	if ( in_array( 'timetables', $includes, true ) ) {

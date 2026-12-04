@@ -1,8 +1,8 @@
-﻿timetable_code,title,colour_type
-green-buss,"GRÖN ANSLUTNINGSBUSS 2026",green
-green,"GRÖN TIDTABELL 2026 (lördag)",green
-green-vard,"GRÖN TIDTABELL 2026 (ons/tors)",green
-yellow,"GUL TIDTABELL 2026",yellow
-orange,"ORANGE TIDTABELL 2026",orange
-red-buss,"RÖD ANSLUTNINGSBUSS 2026 (Linnés Hammarby)",red
-red,"RÖD TIDTABELL 2026",red
+timetable_code,title,colour_type,start_date,end_date,mon,tue,wed,thu,fri,sat,sun,added_dates,removed_dates
+green-buss,"GRÖN ANSLUTNINGSBUSS 2026",green,2026-07-01,2026-08-15,0,0,1,1,0,1,0,,2026-07-25;2026-08-12;2026-08-13
+green,"GRÖN TIDTABELL 2026 (lördag)",green,2026-05-30,2026-09-26,0,0,0,0,0,1,0,,2026-06-20;2026-06-27;2026-07-25;2026-08-22;2026-08-29;2026-09-12
+green-vard,"GRÖN TIDTABELL 2026 (ons/tors)",green,2026-07-01,2026-08-06,0,0,1,1,0,0,0,,
+yellow,"GUL TIDTABELL 2026",yellow,2026-05-29,2026-09-25,0,0,0,0,1,0,0,,2026-06-19
+orange,"ORANGE TIDTABELL 2026",orange,2026-07-03,2026-08-07,0,0,0,0,1,0,0,,
+red-buss,"RÖD ANSLUTNINGSBUSS 2026 (Linnés Hammarby)",red,2026-07-05,2026-08-16,0,0,0,0,0,0,1,,
+red,"RÖD TIDTABELL 2026",red,2026-07-05,2026-08-16,0,0,0,0,0,0,1,,

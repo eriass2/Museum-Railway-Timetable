@@ -65,8 +65,13 @@ const { draft, saving, openDialog, closeDialog, save } = useOverviewGridCellDial
         <span>{{ adminStr(cfg, 'stopTimesColArrival') }}</span>
         <input
           v-model="draft.arrival"
-          type="time"
-          class="mrt-input"
+          type="text"
+          inputmode="numeric"
+          maxlength="5"
+          placeholder="HH:MM"
+          spellcheck="false"
+          autocomplete="off"
+          class="mrt-input mrt-service-time"
           :disabled="!draft.stopsHere"
           @change="draft.stopsHere = true"
         />
@@ -75,8 +80,13 @@ const { draft, saving, openDialog, closeDialog, save } = useOverviewGridCellDial
         <span>{{ adminStr(cfg, 'stopTimesColDeparture') }}</span>
         <input
           v-model="draft.departure"
-          type="time"
-          class="mrt-input"
+          type="text"
+          inputmode="numeric"
+          maxlength="5"
+          placeholder="HH:MM"
+          spellcheck="false"
+          autocomplete="off"
+          class="mrt-input mrt-service-time"
           :disabled="!draft.stopsHere"
           @change="draft.stopsHere = true"
         />
@@ -84,6 +94,21 @@ const { draft, saving, openDialog, closeDialog, save } = useOverviewGridCellDial
       <label class="mrt-ov-cell-dialog__field mrt-ov-cell-dialog__field--check">
         <input v-model="draft.approximateTime" type="checkbox" :disabled="!draft.stopsHere" />
         {{ adminStr(cfg, 'stopTimesApproximateLabel') }}
+      </label>
+      <label class="mrt-ov-cell-dialog__field mrt-ov-cell-dialog__field--check">
+        <input
+          v-model="draft.inServiceTimetable"
+          type="checkbox"
+          :disabled="!draft.stopsHere"
+          @change="!draft.inServiceTimetable && (draft.approximateTime = true)"
+        />
+        {{
+          adminStr(
+            cfg,
+            'stopTimesInServiceLabel',
+            'Finns i tjänstetidtabell (B) — avmarkerad ger Ca automatiskt',
+          )
+        }}
       </label>
       <div class="mrt-ov-cell-dialog__pa">
         <StopTimeModeSelect

@@ -64,14 +64,15 @@ function MRT_rest_get_timetable_detail( int $timetable_id ) {
 		)
 	);
 	return array(
-		'id'          => $timetable_id,
-		'title'       => (string) $post->post_title,
-		'type'        => (string) get_post_meta( $timetable_id, 'mrt_timetable_type', true ),
-		'dates'       => is_array( $dates ) ? array_values( $dates ) : array(),
-		'services'    => $services,
-		'lines'       => MRT_rest_format_line_options(),
-		'routes'      => MRT_rest_format_route_options( $routes ),
-		'train_types' => MRT_rest_format_train_type_options( $train_types ),
+		'id'            => $timetable_id,
+		'title'         => (string) $post->post_title,
+		'type'          => (string) get_post_meta( $timetable_id, 'mrt_timetable_type', true ),
+		'dates'         => is_array( $dates ) ? array_values( $dates ) : array(),
+		'calendar_rule' => MRT_get_timetable_calendar_rule( $timetable_id ),
+		'services'      => $services,
+		'lines'         => MRT_rest_format_line_options(),
+		'routes'        => MRT_rest_format_route_options( $routes ),
+		'train_types'   => MRT_rest_format_train_type_options( $train_types ),
 	);
 }
 

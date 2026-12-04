@@ -16,7 +16,92 @@ require_once MRT_PATH . 'inc/domain/line/line-route-resolve.php';
 require_once MRT_PATH . 'inc/domain/service/highlight.php';
 require_once MRT_PATH . 'inc/domain/service/overview-column.php';
 require_once MRT_PATH . 'inc/domain/service/stop-time-modes.php';
+require_once MRT_PATH . 'inc/domain/timetable/timetable-calendar-rule.php';
 require_once MRT_PATH . 'inc/import/csv/fixture-read.php';
+
+/**
+ * Build a calendar_rule from optional timetables.csv calendar columns.
+ *
+ * @param array<string, string> $row
+ * @return array{
+ *   start_date: string,
+ *   end_date: string,
+ *   weekdays: array{mon: bool, tue: bool, wed: bool, thu: bool, fri: bool, sat: bool, sun: bool},
+ *   added_dates: list<string>,
+ *   removed_dates: list<string>
+ * }|null
+ */
+function MRT_csv_calendar_rule_from_timetable_row( array $row ): ?array {
+	$start   = trim( (string) ( $row['start_date'] ?? '' ) );
+	$end     = trim( (string) ( $row['end_date'] ?? '' ) );
+	$added   = trim( (string) ( $row['added_dates'] ?? '' ) );
+	$removed = trim( (string) ( $row['removed_dates'] ?? '' ) );
+	if ( $start === '' && $end === '' && $added === '' && $removed === '' ) {
+		return null;
+	}
+	$weekdays = array();
+	foreach ( array( 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun' ) as $day ) {
+		$weekdays[ $day ] = ! empty( $row[ $day ] );
+	}
+	return array(
+		'start_date'    => $start,
+		'end_date'      => $end,
+		'weekdays'      => $weekdays,
+		'added_dates'   => MRT_csv_split_calendar_date_list( $added ),
+		'removed_dates' => MRT_csv_split_calendar_date_list( $removed ),
+	);
+}
+
+/**
+ * @return list<string>
+ */
+function MRT_csv_split_calendar_date_list( string $raw ): array {
+	if ( $raw === '' ) {
+		return array();
+	}
+	$parts = preg_split( '/[,;]/', $raw ) ?: array();
+	$out   = array();
+	foreach ( $parts as $part ) {
+		$date = trim( (string) $part );
+		if ( $date !== '' ) {
+			$out[] = $date;
+		}
+	}
+	return $out;
+}
+
+/**
+ * Apply calendar rule from a timetables.csv row and merge into date list.
+ *
+ * @param array<string, string> $row
+ * @param list<string>          $date_list
+ * @return list<string>
+ */
+function MRT_csv_apply_timetable_calendar_rule( array $row, int $id, array $date_list ): array {
+	$rule = MRT_csv_calendar_rule_from_timetable_row( $row );
+	if ( $rule === null ) {
+		return $date_list;
+	}
+	$rule = MRT_save_timetable_calendar_rule( $id, $rule );
+	if ( ! MRT_timetable_calendar_rule_has_expandable_content( $rule ) ) {
+		return $date_list;
+	}
+	$date_list = array_merge( $date_list, MRT_expand_timetable_calendar_rule( $rule ) );
+	if ( $rule['removed_dates'] !== array() ) {
+		$removed   = array_fill_keys( $rule['removed_dates'], true );
+		$date_list = array_values(
+			array_filter(
+				$date_list,
+				static function ( string $date ) use ( $removed ): bool {
+					return ! isset( $removed[ $date ] );
+				}
+			)
+		);
+	}
+	$date_list = array_values( array_unique( $date_list ) );
+	sort( $date_list );
+	return $date_list;
+}
 
 /**
  * @param array<string, array<int, array<string, string>>> $files
@@ -36,6 +121,7 @@ function MRT_csv_import_timetables( array $files, array &$maps ): int {
 		foreach ( $dates[ $code ] ?? array() as $drow ) {
 			$date_list[] = $drow['date'];
 		}
+		$date_list = MRT_csv_apply_timetable_calendar_rule( $row, (int) $id, $date_list );
 		sort( $date_list );
 		update_post_meta( $id, 'mrt_timetable_dates', $date_list );
 		update_post_meta( $id, 'mrt_timetable_type', sanitize_text_field( $row['colour_type'] ?? '' ) );
@@ -242,6 +328,8 @@ function MRT_csv_import_settings( array $files ): void {
 		'enabled',
 		'note',
 		'operator_name',
+		'agency_id',
+		'agency_timezone',
 		'ticket_url',
 		'hero_background_url',
 		'wizard_beta_enabled',
@@ -289,6 +377,14 @@ function MRT_csv_cast_setting_value( string $key, string $value ) {
 	}
 	if ( $key === 'max_transfers' || $key === 'afternoon_return_threshold_minutes' || str_contains( $key, '_minutes' ) ) {
 		return (int) $value;
+	}
+	if ( $key === 'agency_id' ) {
+		$id = sanitize_key( $value );
+		return $id !== '' ? $id : 'museum';
+	}
+	if ( $key === 'agency_timezone' ) {
+		$tz = sanitize_text_field( $value );
+		return $tz !== '' ? $tz : 'Europe/Stockholm';
 	}
 	return sanitize_text_field( $value );
 }

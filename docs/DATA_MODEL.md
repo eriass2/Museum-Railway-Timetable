@@ -88,8 +88,12 @@ class StopTime {
   +stop_sequence: int
   +arrival_time: string | null
   +departure_time: string | null
-  +pickup_allowed: boolean
-  +dropoff_allowed: boolean
+  +ank_pickup_mode: string ("none" | "scheduled" | "on_request")
+  +ank_dropoff_mode: string ("none" | "scheduled" | "on_request")
+  +avg_pickup_mode: string ("none" | "scheduled" | "on_request")
+  +avg_dropoff_mode: string ("none" | "scheduled" | "on_request")
+  +approximate_time: boolean
+  +in_service_timetable: boolean
 }
 
 class TrainType {
@@ -370,7 +374,7 @@ See also [LINNES_HAMMARBY.md](LINNES_HAMMARBY.md).
 
 **Description:** Stores the schedule of when services stop at stations, including arrival/departure times and sequence.
 
-**Table Structure:**
+**Table Structure** (schema version 4 — matches `MRT_install_stoptimes_table()` in `inc/infrastructure/wordpress/db-schema.php`):
 ```sql
 CREATE TABLE {prefix}_mrt_stoptimes (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -379,11 +383,14 @@ CREATE TABLE {prefix}_mrt_stoptimes (
     stop_sequence INT NOT NULL,
     arrival_time CHAR(5) NULL,
     departure_time CHAR(5) NULL,
-        pickup_allowed TINYINT(1) DEFAULT 1,
-        dropoff_allowed TINYINT(1) DEFAULT 1,
-        approximate_time TINYINT(1) DEFAULT 0,
-        PRIMARY KEY (id),
-    KEY service_seq (service_post_id, stop_sequence),
+    ank_pickup_mode VARCHAR(16) NOT NULL DEFAULT 'none',
+    ank_dropoff_mode VARCHAR(16) NOT NULL DEFAULT 'none',
+    avg_pickup_mode VARCHAR(16) NOT NULL DEFAULT 'scheduled',
+    avg_dropoff_mode VARCHAR(16) NOT NULL DEFAULT 'scheduled',
+    approximate_time TINYINT(1) DEFAULT 0,
+    in_service_timetable TINYINT(1) DEFAULT 1,
+    PRIMARY KEY (id),
+    UNIQUE KEY service_seq (service_post_id, stop_sequence),
     KEY station (station_post_id)
 )
 ```
@@ -393,17 +400,20 @@ CREATE TABLE {prefix}_mrt_stoptimes (
 - `service_post_id` (BIGINT) - Foreign key to `wp_posts.ID` (mrt_service)
 - `station_post_id` (BIGINT) - Foreign key to `wp_posts.ID` (mrt_station)
 - `stop_sequence` (INT) - Order of stop in service route (1, 2, 3, ...)
-- `arrival_time` (CHAR(5)) - Arrival time in HH:MM format (nullable)
-  - Can be NULL if the train stops but the time is not fixed
-  - Example: "09:15" or NULL
-- `departure_time` (CHAR(5)) - Departure time in HH:MM format (nullable)
-  - Can be NULL if the train stops but the time is not fixed
-  - Example: "09:20" or NULL
-- `pickup_allowed` (TINYINT) - Whether passengers can board (default: 1)
-- `dropoff_allowed` (TINYINT) - Whether passengers can alight (default: 1)
-- `approximate_time` (TINYINT) - Show **Ca** prefix in journey wizard (default: 0). See [STOP_TIME_CA.md](STOP_TIME_CA.md).
+- `arrival_time` (CHAR(5)) - Arrival time as `HH:MM` from the service-day start (nullable)
+  - Hours may pass 24, through `99:59`. `25:10` is 25 hours and 10 minutes after the service day starts
+  - Example: "09:15", "25:10", or NULL
+- `departure_time` (CHAR(5)) - Departure time as `HH:MM` from the service-day start (nullable)
+  - Same hour range as arrival. `25:10` sorts after `23:59`
+  - Example: "09:20", "25:10", or NULL
+- `ank_pickup_mode` (VARCHAR(16) NOT NULL, default `'none'`) - Boarding at arrival / ank stop: `none` | `scheduled` | `on_request`
+- `ank_dropoff_mode` (VARCHAR(16) NOT NULL, default `'none'`) - Alighting at arrival / ank stop: `none` | `scheduled` | `on_request`
+- `avg_pickup_mode` (VARCHAR(16) NOT NULL, default `'scheduled'`) - Boarding at departure / avg stop: `none` | `scheduled` | `on_request`
+- `avg_dropoff_mode` (VARCHAR(16) NOT NULL, default `'scheduled'`) - Alighting at departure / avg stop: `none` | `scheduled` | `on_request`
+- `approximate_time` (TINYINT(1), default 0) - Show **Ca** prefix when set. See [STOP_TIME_CA.md](STOP_TIME_CA.md).
+- `in_service_timetable` (TINYINT(1), default 1) - `1` = stop present in service timetable B; `0` = anslag-only / interpolated (implies Ca). See [STOP_TIME_SOURCES.md](STOP_TIME_SOURCES.md).
 
-**Planerat (schema v3):** Ta bort `pickup_allowed` / `dropoff_allowed`; inför `ank_pickup_mode`, `ank_dropoff_mode`, `avg_pickup_mode`, `avg_dropoff_mode` (`none` | `scheduled` | `on_request`) från [Tidtabellsboken-del-B.pdf](../testdata/reference-pdfs/Tidtabellsboken-del-B.pdf); anslag som overlay för Ca. Rent byte — se [STOP_TIME_SOURCES.md](STOP_TIME_SOURCES.md).
+Mode semantics and B/anslag overlay rules: [STOP_TIME_SOURCES.md](STOP_TIME_SOURCES.md). Values come from [Tidtabellsboken-del-B.pdf](../testdata/reference-pdfs/Tidtabellsboken-del-B.pdf) with anslag as overlay for Ca.
 
 **Relationships:**
 - **Many-to-One** with `Service` (via `service_post_id`)
@@ -411,7 +421,7 @@ CREATE TABLE {prefix}_mrt_stoptimes (
 
 **Indexes:**
 - Primary key on `id`
-- Composite index on `(service_post_id, stop_sequence)` for efficient service route queries
+- Unique index `service_seq` on `(service_post_id, stop_sequence)` (schema version 4)
 - Index on `station_post_id` for efficient station queries
 
 **Usage:**
@@ -606,10 +616,10 @@ The plugin provides a visual overview of timetables that groups services (trips)
 
 ### Constraints
 - **Stop Times**: `service_post_id` and `station_post_id` must reference valid posts
-- **Stop Sequence**: Must be unique per service (enforced in application logic)
+- **Stop Sequence**: Unique per service, enforced by `UNIQUE KEY service_seq`
 
 ### Validation
-- Time formats: HH:MM (24-hour format)
+- Time formats: `HH:MM`, hours `00`–`99` and minutes `00`–`59`. `25:10` is valid. `25:60` is not
 - Date formats: YYYY-MM-DD
 - Station types: Whitelist validation (station, halt, depot, museum)
 - Display order: Integer >= 0
@@ -726,8 +736,12 @@ wp_posts (mrt_service)
     ├─ stop_sequence
     ├─ arrival_time
     ├─ departure_time
-    ├─ pickup_allowed
-    └─ dropoff_allowed
+    ├─ ank_pickup_mode
+    ├─ ank_dropoff_mode
+    ├─ avg_pickup_mode
+    ├─ avg_dropoff_mode
+    ├─ approximate_time
+    └─ in_service_timetable
 
 wp_terms (mrt_train_type)
     ├─ term_id (PK)

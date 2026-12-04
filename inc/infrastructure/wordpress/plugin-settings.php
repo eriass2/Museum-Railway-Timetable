@@ -21,6 +21,8 @@ function MRT_default_plugin_settings(): array {
 		'enabled'                            => true,
 		'note'                               => '',
 		'operator_name'                      => '',
+		'agency_id'                          => 'museum',
+		'agency_timezone'                    => 'Europe/Stockholm',
 		'ticket_url'                         => '',
 		'hero_background_url'                => '',
 		'wizard_beta_enabled'                => false,
@@ -82,6 +84,22 @@ function MRT_plugin_ticket_url(): string {
  */
 function MRT_plugin_operator_name(): string {
 	return trim( (string) ( MRT_get_plugin_settings()['operator_name'] ?? '' ) );
+}
+
+/**
+ * GTFS-style agency identifier from settings.
+ */
+function MRT_plugin_agency_id(): string {
+	$id = sanitize_key( (string) ( MRT_get_plugin_settings()['agency_id'] ?? 'museum' ) );
+	return $id !== '' ? $id : 'museum';
+}
+
+/**
+ * Agency timezone (IANA) from settings.
+ */
+function MRT_plugin_agency_timezone(): string {
+	$tz = trim( (string) ( MRT_get_plugin_settings()['agency_timezone'] ?? 'Europe/Stockholm' ) );
+	return $tz !== '' ? $tz : 'Europe/Stockholm';
 }
 
 /**
@@ -148,6 +166,12 @@ function MRT_sanitize_plugin_settings( $input ): array {
 		'enabled'                            => ! empty( $input['enabled'] ),
 		'note'                               => isset( $input['note'] ) ? sanitize_text_field( wp_unslash( $input['note'] ) ) : (string) $current['note'],
 		'operator_name'                      => isset( $input['operator_name'] ) ? sanitize_text_field( wp_unslash( $input['operator_name'] ) ) : (string) $current['operator_name'],
+		'agency_id'                          => MRT_sanitize_plugin_settings_agency_id(
+			$input['agency_id'] ?? $current['agency_id'] ?? 'museum'
+		),
+		'agency_timezone'                    => MRT_sanitize_plugin_settings_agency_timezone(
+			$input['agency_timezone'] ?? $current['agency_timezone'] ?? 'Europe/Stockholm'
+		),
 		'ticket_url'                         => isset( $input['ticket_url'] ) ? esc_url_raw( wp_unslash( (string) $input['ticket_url'] ) ) : (string) $current['ticket_url'],
 		'hero_background_url'                => isset( $input['hero_background_url'] )
 			? esc_url_raw( wp_unslash( (string) $input['hero_background_url'] ) )
@@ -164,6 +188,22 @@ function MRT_sanitize_plugin_settings( $input ): array {
 		),
 		'ticket_copy_notes'                  => MRT_sanitize_plugin_settings_ticket_notes( $input, $current ),
 	);
+}
+
+/**
+ * @param mixed $value Raw agency id.
+ */
+function MRT_sanitize_plugin_settings_agency_id( $value ): string {
+	$id = sanitize_key( (string) wp_unslash( (string) $value ) );
+	return $id !== '' ? $id : 'museum';
+}
+
+/**
+ * @param mixed $value Raw timezone string.
+ */
+function MRT_sanitize_plugin_settings_agency_timezone( $value ): string {
+	$tz = sanitize_text_field( wp_unslash( (string) $value ) );
+	return $tz !== '' ? $tz : 'Europe/Stockholm';
 }
 
 /**

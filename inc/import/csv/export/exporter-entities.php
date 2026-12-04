@@ -12,6 +12,67 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once MRT_PATH . 'inc/domain/service/overview-column.php';
+require_once MRT_PATH . 'inc/domain/line/line-csv.php';
+require_once MRT_PATH . 'inc/domain/timetable/timetable-calendar-rule.php';
+
+/**
+ * Export line registry to lines.csv, line_stations.csv, and branch_junctions.csv.
+ *
+ * @param array<string, array<int, array<string, string>>> $tables
+ */
+function MRT_csv_export_lines( array &$tables ): void {
+	$registry = MRT_get_line_registry();
+	if ( $registry === array() ) {
+		return;
+	}
+	$tables['lines.csv']            = array();
+	$tables['line_stations.csv']    = array();
+	$tables['branch_junctions.csv'] = array();
+	foreach ( $registry as $line_code => $entry ) {
+		if ( ! is_array( $entry ) ) {
+			continue;
+		}
+		MRT_csv_export_line_entry( $tables, (string) $line_code, $entry );
+	}
+}
+
+/**
+ * @param array<string, array<int, array<string, string>>> $tables
+ * @param array<string, mixed>                             $entry
+ */
+function MRT_csv_export_line_entry( array &$tables, string $line_code, array $entry ): void {
+	if ( $line_code === '' ) {
+		return;
+	}
+	$tables['lines.csv'][] = array(
+		'line_code'                         => $line_code,
+		'title'                             => (string) ( $entry['title'] ?? '' ),
+		'kind'                              => (string) ( $entry['kind'] ?? '' ),
+		'overview_corridor_after_station'   => (string) ( $entry['overview_corridor_after_station_code'] ?? '' ),
+	);
+	$seq = 1;
+	foreach ( (array) ( $entry['station_codes'] ?? array() ) as $station_code ) {
+		$code = trim( (string) $station_code );
+		if ( $code === '' ) {
+			continue;
+		}
+		$tables['line_stations.csv'][] = array(
+			'line_code'    => $line_code,
+			'sequence'     => (string) $seq,
+			'station_code' => $code,
+		);
+		++$seq;
+	}
+	$junction = trim( (string) ( $entry['junction_station_code'] ?? '' ) );
+	if ( $junction === '' ) {
+		return;
+	}
+	$tables['branch_junctions.csv'][] = array(
+		'line_code'             => $line_code,
+		'junction_station_code' => $junction,
+		'requires_transfer'     => ! empty( $entry['requires_transfer'] ) ? '1' : '0',
+	);
+}
 
 /**
  * @return array<int, array<string, string>>
@@ -98,6 +159,43 @@ function MRT_csv_id_to_station_code( int $station_id, array $maps ): string {
 }
 
 /**
+ * Build one timetables.csv row including optional calendar_rule columns.
+ *
+ * @return array<string, string>
+ */
+function MRT_csv_export_timetable_row( WP_Post $post, string $code ): array {
+	$rule = MRT_get_timetable_calendar_rule( (int) $post->ID );
+	$has  = MRT_timetable_calendar_rule_has_expandable_content( $rule );
+	$row  = array(
+		'timetable_code' => $code,
+		'title'          => $post->post_title,
+		'colour_type'    => (string) get_post_meta( $post->ID, 'mrt_timetable_type', true ),
+		'start_date'     => '',
+		'end_date'       => '',
+		'mon'            => '',
+		'tue'            => '',
+		'wed'            => '',
+		'thu'            => '',
+		'fri'            => '',
+		'sat'            => '',
+		'sun'            => '',
+		'added_dates'    => '',
+		'removed_dates'  => '',
+	);
+	if ( ! $has ) {
+		return $row;
+	}
+	$row['start_date']    = (string) $rule['start_date'];
+	$row['end_date']      = (string) $rule['end_date'];
+	$row['added_dates']   = implode( ';', $rule['added_dates'] );
+	$row['removed_dates'] = implode( ';', $rule['removed_dates'] );
+	foreach ( array( 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun' ) as $day ) {
+		$row[ $day ] = ! empty( $rule['weekdays'][ $day ] ) ? '1' : '0';
+	}
+	return $row;
+}
+
+/**
  * @param array<string, array<int, array<string, string>>> $tables
  * @param array<string, array<string, int>> $maps
  */
@@ -118,11 +216,7 @@ function MRT_csv_export_timetables( array &$tables, array &$maps ): void {
 			MRT_csv_save_post_code( $post->ID, $meta, $code );
 		}
 		$maps['timetable'][ $code ] = $post->ID;
-		$tables['timetables.csv'][] = array(
-			'timetable_code' => $code,
-			'title'          => $post->post_title,
-			'colour_type'    => (string) get_post_meta( $post->ID, 'mrt_timetable_type', true ),
-		);
+		$tables['timetables.csv'][] = MRT_csv_export_timetable_row( $post, $code );
 		$dates = (array) get_post_meta( $post->ID, 'mrt_timetable_dates', true );
 		foreach ( $dates as $date ) {
 			$tables['timetable_dates.csv'][] = array(
@@ -154,13 +248,15 @@ function MRT_csv_export_services( array &$tables, array &$maps ): void {
 			MRT_csv_save_post_code( $post->ID, $meta, $code );
 		}
 		$maps['service'][ $code ] = $post->ID;
-		$route_id = (int) get_post_meta( $post->ID, 'mrt_service_route_id', true );
-		$tt_id    = (int) get_post_meta( $post->ID, 'mrt_service_timetable_id', true );
-		$end_id   = (int) get_post_meta( $post->ID, 'mrt_service_end_station_id', true );
+		$route_id  = (int) get_post_meta( $post->ID, 'mrt_service_route_id', true );
+		$tt_id     = (int) get_post_meta( $post->ID, 'mrt_service_timetable_id', true );
+		$end_id    = (int) get_post_meta( $post->ID, 'mrt_service_end_station_id', true );
+		$line_code = trim( (string) get_post_meta( $post->ID, MRT_service_line_code_meta_key(), true ) );
 		$tables['services.csv'][] = array(
 			'service_code'     => $code,
 			'timetable_code'   => MRT_csv_id_to_timetable_code( $tt_id, $maps ),
-			'route_code'       => MRT_csv_id_to_route_code( $route_id, $maps ),
+			'route_code'       => $line_code !== '' ? '' : MRT_csv_id_to_route_code( $route_id, $maps ),
+			'line_code'        => $line_code,
 			'service_number'   => (string) get_post_meta( $post->ID, 'mrt_service_number', true ),
 			'end_station_code' => MRT_csv_id_to_station_code( $end_id, $maps ),
 			'title'            => $post->post_title,
@@ -260,6 +356,8 @@ function MRT_csv_export_settings(): array {
 			'enabled',
 			'note',
 			'operator_name',
+			'agency_id',
+			'agency_timezone',
 			'ticket_url',
 			'hero_background_url',
 			'wizard_beta_enabled',

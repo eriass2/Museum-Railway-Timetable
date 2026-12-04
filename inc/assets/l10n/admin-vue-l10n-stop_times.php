@@ -26,6 +26,11 @@ function MRT_admin_vue_l10n_stop_times(): array {
 		'stopTimesColDeparture' => __( 'Avgång', 'museum-railway-timetable' ),
 		'stopTimesColPickup'   => __( 'På', 'museum-railway-timetable' ),
 		'stopTimesColDropoff'  => __( 'Av', 'museum-railway-timetable' ),
+		'stopTimesSeparateAnkAvg' => __( 'Visa Ank/Avg-lägen separat (avancerat)', 'museum-railway-timetable' ),
+		'stopTimesColAnkPickup' => __( 'Ank På', 'museum-railway-timetable' ),
+		'stopTimesColAnkDropoff' => __( 'Ank Av', 'museum-railway-timetable' ),
+		'stopTimesColAvgPickup' => __( 'Avg På', 'museum-railway-timetable' ),
+		'stopTimesColAvgDropoff' => __( 'Avg Av', 'museum-railway-timetable' ),
 		'stopTimesPickupLabel' => __(
 			'Påstigning (P) — behovsuppehåll endast påstigande',
 			'museum-railway-timetable'
@@ -44,6 +49,11 @@ function MRT_admin_vue_l10n_stop_times(): array {
 		'stopTimesColApproximate' => __( 'Ca', 'museum-railway-timetable' ),
 		'stopTimesApproximateLabel' => __(
 			'Ca — ungefärlig tid i reseplaneraren',
+			'museum-railway-timetable'
+		),
+		'stopTimesColInService' => __( 'I körplan (B)', 'museum-railway-timetable' ),
+		'stopTimesInServiceLabel' => __(
+			'Finns i tjänstetidtabell (B) — avmarkerad ger Ca automatiskt',
 			'museum-railway-timetable'
 		),
 		'stopTimesGridEditTitle' => __( '%1$s · tur %2$s', 'museum-railway-timetable' ),

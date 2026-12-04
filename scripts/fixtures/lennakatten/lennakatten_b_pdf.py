@@ -15,10 +15,16 @@ from lennakatten_anslag_tables import (
     GREEN_RAIL_TRAIN_TYPES,
     MARIELUND,
     MARIELUND_TRAIN_CHANGES,
+    ORANGE_IN,
+    ORANGE_OUT,
+    ORANGE_RAIL_TRAIN_TYPES,
+    RED_IN,
+    RED_OUT,
+    RED_RAIL_TRAIN_TYPES,
     YELLOW_IN,
     YELLOW_OUT,
     YELLOW_RAIL_TRAIN_TYPES,
-    service_definitions,
+    all_rail_service_definitions,
 )
 from lennakatten_symbols import (
     UP_OUT,
@@ -299,6 +305,31 @@ def _early_post_column(post: list[str]) -> str:
     return " ".join(chunks)
 
 
+def _right_post_after_left(post: list[str]) -> str:
+    """Right-column fragment only; stop before next station's left-column lead-in.
+
+    PDF text often places the following stop's left dwell/minute (e.g. ``Ì 2 ⚫ ó 21``
+    before Länna) in the gap after the current station. When the anchor line already
+    carried left-column text, that lead-in must not become this stop's right cell.
+    """
+    chunks: list[str] = []
+    for line in post:
+        if STATION_TOKEN.search(line):
+            break
+        stripped = line.strip()
+        if not stripped:
+            if chunks:
+                break
+            continue
+        if chunks and stripped.startswith("Ì"):
+            break
+        chunks.append(stripped)
+        # Bare pass-through circle is a complete right cell.
+        if stripped in CIRCLE_CHARS or stripped == "ó":
+            break
+    return " ".join(chunks)
+
+
 def _block_column_texts(
     anchor_left: str,
     anchor_right: str,
@@ -317,9 +348,17 @@ def _block_column_texts(
     if direction == "out":
         if is_first_anchor and not left and not right and pre_text and _times_in(pre_text):
             return pre_text, _early_post_column(post)
-        return left, right or post_text
+        if right:
+            return left, right
+        if left:
+            return left, _right_post_after_left(post)
+        return left, post_text
+    # Inbound: post often holds the next stop's left-column clock (e.g. Uö 16:30
+    # after Fl). When the anchor already has a left cell, take only a right fragment.
     if right:
         return pre_text, right
+    if left:
+        return left, _right_post_after_left(post)
     return left or pre_text, post_text
 
 
@@ -469,6 +508,10 @@ def _timetable_for_train(train_num: str) -> str | None:
         return "green"
     if train_num in YELLOW_RAIL_TRAIN_TYPES:
         return "yellow"
+    if train_num in RED_RAIL_TRAIN_TYPES:
+        return "red"
+    if train_num in ORANGE_RAIL_TRAIN_TYPES:
+        return "orange"
     return None
 
 
@@ -477,7 +520,7 @@ def _service_code(timetable: str, train_num: str, direction: str) -> str:
 
 
 def _anslag_stops_by_service() -> dict[str, list[tuple[str, str, str, str]]]:
-    return {code: stops for code, _tt, _route, stops in service_definitions() if "-bus-" not in code}
+    return {code: stops for code, _tt, _line, stops in all_rail_service_definitions()}
 
 
 def _stop_modes_are_bare(stop: BStop) -> bool:
@@ -512,6 +555,45 @@ def _modes_from_anslag_symbol(
         is_last=is_last,
         has_time=has_time,
     )
+
+
+def _align_stops_to_anslag(stops: list[BStop], service_code: str) -> list[BStop]:
+    """Keep only stations served per anslag (drops empty/bleed stops on short legs)."""
+    anslag_rows = _anslag_stops_by_service().get(service_code, [])
+    if not anslag_rows:
+        return stops
+    by_station = {stop.station_code: stop for stop in stops}
+    aligned: list[BStop] = []
+    for station, _arr, _dep, _sym in anslag_rows:
+        if station in by_station:
+            aligned.append(by_station[station])
+        else:
+            aligned.append(
+                BStop(station, "", "", "none", "none", "none", "none", False, False, False)
+            )
+    return aligned
+
+
+def _apply_anslag_dwell(
+    stop: BStop,
+    arr: str,
+    dep: str,
+) -> tuple[str, str]:
+    """When anslag has a dwell pair and B only has one clock, prefer the dwell.
+
+    B stores a lone clock as departure. Anslag may then fill arrival with a later
+    Avg time while departure keeps the earlier Ank — swap so arrival <= departure.
+    """
+    if arr and dep and arr != dep:
+        only_dep = bool(stop.departure) and not stop.arrival
+        only_arr = bool(stop.arrival) and not stop.departure
+        if only_dep or only_arr or not (stop.arrival or stop.departure):
+            return arr, dep
+    arrival = stop.arrival or arr
+    departure = stop.departure or dep
+    if arrival and departure and arrival > departure:
+        arrival, departure = departure, arrival
+    return arrival, departure
 
 
 def _overlay_missing_times(stops: list[BStop], service_code: str) -> list[BStop]:
@@ -552,8 +634,7 @@ def _overlay_missing_times(stops: list[BStop], service_code: str) -> list[BStop]
                 )
             )
             continue
-        arrival = stop.arrival or arr
-        departure = stop.departure or dep
+        arrival, departure = _apply_anslag_dwell(stop, arr, dep)
         has_time = bool(arrival or departure)
         ank_pu, ank_do, avg_pu, avg_do = (
             stop.ank_pickup_mode,
@@ -587,26 +668,30 @@ def _continuation_leg_from_marielund(stops: list[BStop]) -> list[BStop]:
     if ml_idx is None:
         return stops
     leg2 = list(stops[ml_idx:])
-    first = leg2[0]
-    leg2[0] = _replace_stop(leg2[0])
     return _trim_endpoint_stops(leg2)
 
 
 def _train_direction(train_num: str, directions: dict[str, str]) -> str | None:
     if train_num in directions:
         return directions[train_num]
-    if train_num in GREEN_OUT or train_num in YELLOW_OUT:
+    if train_num in GREEN_OUT or train_num in YELLOW_OUT or train_num in RED_OUT or train_num in ORANGE_OUT:
         return "out"
-    if train_num in GREEN_IN or train_num in YELLOW_IN:
+    if train_num in GREEN_IN or train_num in YELLOW_IN or train_num in RED_IN or train_num in ORANGE_IN:
         return "in"
     return None
+
+
+def _finalize_service_stops(stops: list[BStop], service_code: str) -> list[BStop]:
+    aligned = _align_stops_to_anslag(stops, service_code)
+    overlaid = _overlay_missing_times(aligned, service_code)
+    return _trim_endpoint_stops(overlaid)
 
 
 def b_rail_service_stops(
     by_train: dict[str, list[BStop]],
     directions: dict[str, str] | None = None,
 ) -> dict[str, list[BStop]]:
-    """Map B trains to service_code stop lists (Marielund splits applied)."""
+    """Map B trains to service_code stop lists (Marielund splits + anslag align)."""
     route_dirs = directions or {}
     services: dict[str, list[BStop]] = {}
     for train_num, stops in by_train.items():
@@ -621,13 +706,13 @@ def b_rail_service_stops(
         change = MARIELUND_TRAIN_CHANGES.get((direction, train_num))
         if change is None:
             code = _service_code(timetable, train_num, direction)
-            services[code] = _overlay_missing_times(stops, code)
+            services[code] = _finalize_service_stops(stops, code)
             continue
         cont_num, _cont_type = change
         ml_idx = next((i for i, stop in enumerate(stops) if stop.station_code == MARIELUND), None)
         if ml_idx is None:
             code = _service_code(timetable, train_num, direction)
-            services[code] = _overlay_missing_times(stops, code)
+            services[code] = _finalize_service_stops(stops, code)
             continue
         leg1 = list(stops[: ml_idx + 1])
         last = leg1[-1]
@@ -638,10 +723,10 @@ def b_rail_service_stops(
         leg2[0] = _replace_stop(first, arrival="", ank_pickup_mode="none", ank_dropoff_mode="none")
         leg2 = _trim_endpoint_stops(leg2)
         code = _service_code(timetable, train_num, direction)
-        services[code] = _overlay_missing_times(leg1, code)
+        services[code] = _finalize_service_stops(leg1, code)
         cont_code = _service_code(timetable, cont_num, direction)
         if cont_num not in by_train:
-            services[cont_code] = _overlay_missing_times(leg2, cont_code)
+            services[cont_code] = _finalize_service_stops(leg2, cont_code)
     return services
 
 

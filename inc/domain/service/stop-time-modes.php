@@ -190,6 +190,32 @@ function MRT_stop_time_editor_api_row( array $row ): array {
 }
 
 /**
+ * When Vue sends both separate ank/avg columns and effective pickup/dropoff,
+ * keep differentiated modes unless the user changed the effective dropdown.
+ *
+ * @param array<string, mixed> $row    Row with ank_* and avg_* modes.
+ * @param array<string, mixed> $source Raw input.
+ * @return array<string, mixed>
+ */
+function MRT_stop_time_modes_reconcile_effective( array $row, array $source ): array {
+	if ( isset( $source['pickup_mode'] ) && $source['pickup_mode'] !== '' ) {
+		if ( (string) $source['pickup_mode'] !== MRT_stop_time_effective_pickup( $row ) ) {
+			$mode                     = MRT_stop_time_mode_sanitize( $source['pickup_mode'], 'scheduled' );
+			$row['ank_pickup_mode']   = $mode;
+			$row['avg_pickup_mode']   = $mode;
+		}
+	}
+	if ( isset( $source['dropoff_mode'] ) && $source['dropoff_mode'] !== '' ) {
+		if ( (string) $source['dropoff_mode'] !== MRT_stop_time_effective_dropoff( $row ) ) {
+			$mode                      = MRT_stop_time_mode_sanitize( $source['dropoff_mode'], 'scheduled' );
+			$row['ank_dropoff_mode']   = $mode;
+			$row['avg_dropoff_mode']   = $mode;
+		}
+	}
+	return $row;
+}
+
+/**
  * Parse CSV / API mode columns into a prepared row fragment.
  *
  * @param array<string, mixed> $source Raw input.
@@ -206,6 +232,7 @@ function MRT_stop_time_modes_from_input( array $source ) {
 			'approximate_time'     => (int) ( $source['approximate_time'] ?? 0 ),
 			'in_service_timetable' => (int) ( $source['in_service_timetable'] ?? 1 ),
 		);
+		$row = MRT_stop_time_modes_reconcile_effective( $row, $source );
 	} else {
 		$row = array(
 			'pickup_mode'            => $source['pickup_mode'] ?? $source['pickup'] ?? 'scheduled',
